@@ -1,6 +1,6 @@
 {
   "name": "l10n-tools-plugin-ios",
-  "version": "7.4.8",
+  "version": "7.4.9",
   "description": "l10n-tools plugin for iOS platform",
   "type": "module",
   "engines": {

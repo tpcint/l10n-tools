@@ -24,10 +24,10 @@
   },
   "devDependencies": {
     "@faker-js/faker": "^10.6.0",
-    "@stylistic/eslint-plugin": "^6.0.1",
+    "@stylistic/eslint-plugin": "^6.1.0",
     "@types/node": "^22.20.7",
     "eslint-plugin-import-newlines": "^2.1.0",
-    "oxlint": "^1.96.0",
+    "oxlint": "^1.97.0",
     "oxlint-tsgolint": "^7.0.2009",
     "tsx": "^4.23.15",
     "typescript": "^6.0.3"

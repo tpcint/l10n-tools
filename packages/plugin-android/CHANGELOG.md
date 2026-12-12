@@ -1,5 +1,12 @@
 # Changelog
 
+## [7.7.2](https://github.com/tpcint/l10n-tools/compare/l10n-tools-plugin-android-v7.7.1...l10n-tools-plugin-android-v7.7.2) (2026-12-12)
+
+
+### Miscellaneous Chores
+
+* **deps:** bump domutils from 4.0.2 to 4.1.2 in the htmlparser2 group ([#505](https://github.com/tpcint/l10n-tools/issues/505)) ([20be266](https://github.com/tpcint/l10n-tools/commit/20be2669ad4540f6a59bf01b20c5d03ca8a8e90f))
+
 ## [7.7.1](https://github.com/tpcint/l10n-tools/compare/l10n-tools-plugin-android-v7.7.0...l10n-tools-plugin-android-v7.7.1) (2026-11-20)
 
 

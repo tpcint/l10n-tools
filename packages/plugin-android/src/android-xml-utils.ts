@@ -197,7 +197,8 @@ export function encodeAndroidTextBody(value: string): string {
  * - 속성 값: XML 속성 값으로만 인코딩한다. Android 이스케이프는 속성에 적용되지 않는다
  */
 export function encodeAndroidHtmlBody(value: string): string {
-  const doc = parseDocument(value, { xmlMode: true, decodeEntities: false })
+  // 태그를 시작하지 않는 `<`(`<5%`)는 파서가 텍스트에서 삭제하므로 미리 엔티티로 바꾼다
+  const doc = parseDocument(value.replace(/<(?![A-Za-z_/!?])/g, '&lt;'), { xmlMode: true, decodeEntities: false })
   let body: string
   try {
     body = doc.children.map(serializeHtmlNode).join('')
@@ -222,12 +223,12 @@ function assertXmlName(name: string): string {
 
 function serializeHtmlNode(node: ChildNode): string {
   if (isText(node)) {
-    return escapeXmlText(escapeAndroidApostrophes(decodeHtmlEntities(node.data)))
+    return escapeXmlText(escapeAndroidApostrophes(decodeEntityReferences(node.data)))
   }
   if (isTag(node)) {
     assertXmlName(node.name)
     const attrs = Object.entries(node.attribs)
-      .map(([name, attrValue]) => ` ${assertXmlName(name)}="${escapeXmlAttr(decodeHtmlEntities(attrValue, { isAttributeValue: true }))}"`)
+      .map(([name, attrValue]) => ` ${assertXmlName(name)}="${escapeXmlAttr(decodeEntityReferences(attrValue))}"`)
       .join('')
     if (node.children.length === 0) {
       return `<${node.name}${attrs}/>`
@@ -244,6 +245,11 @@ function serializeHtmlNode(node: ChildNode): string {
     return `<!--${node.data}-->`
   }
   return ''
+}
+
+/** 세미콜론으로 끝나는 엔티티 참조만 디코딩한다. `&notices` 처럼 끝나지 않은 이름은 문자 그대로 둔다 */
+function decodeEntityReferences(text: string): string {
+  return text.replace(/&(?:#\d+|#x[0-9a-fA-F]+|[A-Za-z][A-Za-z0-9]*);/g, m => decodeHtmlEntities(m))
 }
 
 /** 작은따옴표 앞에 연속된 백슬래시가 홀수 개면 이미 이스케이프된 것이다 (`\\'` 는 백슬래시 문자 뒤의 따옴표) */

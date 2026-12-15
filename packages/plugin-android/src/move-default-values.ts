@@ -59,6 +59,10 @@ export function moveDefaultValues(src: string, filename: string): MoveDefaultVal
         continue
       }
       const body = getAndroidXmlStringContent(src, bodyElem)
+      if (elem.name == 'plurals' && hasOtherPluralText(src, elem, body)) {
+        result.notices.push(`plurals at ${location} has forms different from other; `
+          + 'they are compiled only from the base-values-locale translation')
+      }
       if (elem.attribs[`${L10N_ATTR_PREFIX}defaultValue`] != null) {
         skip(`has ${L10N_ATTR_PREFIX}defaultValue`)
         if (getDefaultValueAttr(elem) !== body) {
@@ -82,6 +86,15 @@ export function moveDefaultValues(src: string, filename: string): MoveDefaultVal
   }
   result.output = applyTextEdits(src, edits)
   return result
+}
+
+/**
+ * 기본 문구는 `other` 하나이므로, 문구가 다른 form 은 en 번역이 없으면 컴파일러가 출력하지 않는다.
+ * 변환 명령은 번역을 조회하지 않으므로 확인 사항으로 기록한다.
+ */
+function hasOtherPluralText(src: string, elem: Element, body: string): boolean {
+  return elem.children.filter(isTag).filter(child => child.name == 'item')
+    .some(item => getAndroidXmlStringContent(src, item) !== body)
 }
 
 /** 추출기와 같이 `quantity="other"` item, 없으면 첫 item 이 기본 문구다 */

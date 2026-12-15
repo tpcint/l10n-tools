@@ -124,7 +124,7 @@ rc 와 파일 상태가 달라도 en 을 ko 로 등록하는 결과로 이어지
   | `l10n:defaultValue` 가 이미 있음 | 수정하지 않는다. 본문 추출값과 다르면 그 리소스를 로그에 기록한다 |
   | `<string>` | 본문 추출값을 §3 규칙으로 인코딩해 시작 태그의 마지막 속성 뒤에 추가한다. `format="html"` 은 마크업을 엔티티로 이스케이프한다 |
   | html 이 아닌 리소스의 문구 안 자식 요소 | 오류. `format="html"` 로 바꾼 뒤 다시 실행한다 (§4) |
-  | `<plurals>` | `quantity="other"` item(없으면 첫 item)의 추출값을 `<plurals>` 의 `l10n:defaultValue` 로 추가한다. ko 의 복수형은 `other` 하나이고 syncer 도 `defaultText: { other }` 하나로 등록한다 |
+  | `<plurals>` | `quantity="other"` item(없으면 첫 item)의 추출값을 `<plurals>` 의 `l10n:defaultValue` 로 추가한다. ko 의 복수형은 `other` 하나이고 syncer 도 `defaultText: { other }` 하나로 등록한다. `other` 와 문구가 다른 form 은 en 번역이 없으면 출력되지 않으므로 로그에 기록한다 |
   | 본문이 비어 있음 | 건너뛰고 그 리소스를 로그에 기록한다 |
 
 - 본문은 수정하지 않는다. en 본문은 이후 컴파일러가 출력한다

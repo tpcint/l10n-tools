@@ -49,6 +49,23 @@ describe('moveDefaultValues', () => {
     assert.deepEqual(result.errors, ['<b> in resource "styled" at strings.xml:2 is not supported: set format="html" to use markup'])
   })
 
+  it('reports plurals whose forms differ from other', () => {
+    const src = `<resources>
+    <plurals name="same">
+        <item quantity="one">%d개</item>
+        <item quantity="other">%d개</item>
+    </plurals>
+    <plurals name="differs">
+        <item quantity="one">%d item</item>
+        <item quantity="other">%d items</item>
+    </plurals>
+</resources>`
+    const result = moveDefaultValues(src, 'strings.xml')
+    assert.equal(result.converted, 2)
+    assert.deepEqual(result.errors, [])
+    assert.deepEqual(result.notices, ['plurals at strings.xml:6 has forms different from other; they are compiled only from the base-values-locale translation'])
+  })
+
   it('reports keys whose default value changes after the conversion', () => {
     const before = '<resources><string name="a">에이</string></resources>'
     const after = `<resources ${NS}><string name="a" l10n:defaultValue="다름">에이</string></resources>`

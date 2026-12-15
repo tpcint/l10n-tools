@@ -94,10 +94,8 @@ rc 와 파일 상태가 다른 경우의 결과
   - 빈 요소 `<string name="x"/>` 는 `<string name="x">값</string>` 으로 바꾼다
 - 본문 인코딩
   - `format="html"` 리소스: 값을 htmlparser2 로 파싱해 태그 구조는 유지하고, 텍스트 노드와 태그 속성 값은 디코딩한 문자열을 다시 인코딩한다
-    - 텍스트 노드: 엔티티를 디코딩한 뒤 `&`·`<`·`>` 를 XML 엔티티로 인코딩한다. Android 이스케이프는 값의 출처에 따라 다르다
-      - 번역 저장소의 번역: Android 표기가 없는 텍스트이므로 백슬래시·작은따옴표·큰따옴표를 모두 이스케이프한다 (`\\`·`\'`·`\"`). likey-android `values-xx` 의 html 리소스가 `Don\'t` 처럼 한 번만 이스케이프돼 출력되는 것이 번역이 이스케이프 없이 저장돼 있다는 근거다
-      - `l10n:defaultValue`: 본문처럼 Android 이스케이프를 해석하지 않고 읽으므로 Android 표기다. 기존 이스케이프는 그대로 두고, 앞에 백슬래시가 없는 따옴표만 이스케이프한다 (개발자가 `Don't` 로 적은 경우)
-    - 공백 보존 따옴표: `l10n:defaultValue`(파일에서 읽은 Android 표기)의 값 전체가 큰따옴표로 감싸여 있으면(`" <b>내용</b> "`) 공백 보존 표기로 간주해 바깥 따옴표를 제거한 뒤 인코딩하고 다시 감싼다. 번역 저장소의 번역은 Android 표기가 아니므로 바깥 따옴표도 문자로 간주해 이스케이프한다. 바깥 따옴표가 없어도 값의 앞뒤에 공백이 있으면 감싼다 (`encodeAndroidStrings` 와 같다)
+    - 텍스트 노드: 엔티티를 디코딩한 뒤 `&`·`<`·`>` 를 XML 엔티티로 인코딩한다. html 값은 출처(번역 저장소의 번역·`l10n:defaultValue`)와 관계없이 Android 표기로 간주한다 — 백슬래시 시퀀스(`\n`·`\'` 등)는 그대로 두고, 앞에 백슬래시가 없는 작은따옴표·큰따옴표만 이스케이프한다. 지금 `values-xx` 출력(`encodeAndroidStrings(value, true)`)도 번역의 백슬래시를 그대로 출력하는 같은 가정이고, html 리소스의 본문은 원문 키 방식에서 해석 없이 원문으로 등록됐으므로 번역에도 `\n` 이 포함될 수 있다. 번역은 작은따옴표를 이스케이프 없이 저장하는 경우가 있다(likey-android `values-xx` 의 html 리소스는 `Don\'t` 처럼 한 번만 이스케이프돼 출력된다). 문자 그대로의 백슬래시는 번역에도 `\\` 로 적는다
+    - 공백 보존 따옴표: 값 전체가 큰따옴표로 감싸여 있으면(`" <b>내용</b> "`) 출처와 관계없이 Android 의 공백 보존 표기로 간주해 바깥 따옴표를 제거한 뒤 인코딩하고 다시 감싼다 (지금 `values-xx` 출력도 바깥 따옴표를 그대로 출력해 같은 결과다). 문자로 표시할 바깥 따옴표는 `\"` 로 적는다. 바깥 따옴표가 없어도 값의 앞뒤에 공백이 있으면 감싼다 (`encodeAndroidStrings` 와 같다)
     - 태그 속성 값: 엔티티를 디코딩한 뒤 XML 속성 값으로 인코딩한다 (`?a=1&b=2` → `?a=1&amp;b=2`). Android 이스케이프는 적용하지 않는다
     - 디코딩한 뒤 다시 인코딩하므로 `&nbsp;`·`&apos;`·`R&D`·`점수 < 5` 같은 입력도 같은 규칙으로 처리된다
     - 출력한 본문은 XML 로 파싱해 확인하고, 파싱할 수 없으면 그 리소스를 오류 로그에 기록하고 컴파일이 실패한다 (번역 반영 워크플로가 「컴파일 오류」로 표시한다)
@@ -105,7 +103,7 @@ rc 와 파일 상태가 다른 경우의 결과
     - 지금 `values-xx` 출력은 값 전체에 `encodeAndroidStrings(value, true)` 를 적용해 `<font color='red'>` 의 작은따옴표까지 `\'` 로 바뀌므로, 같은 인코딩 함수로 함께 수정한다 (likey-android 의 html 리소스는 큰따옴표 속성만 써서 지금은 발생하지 않는다)
   - html 이 아닌 리소스의 문구 안 자식 요소(`<b>`·`<xliff:g>` 등)는 지원하지 않는다. 대상은 `<string>` 의 본문과 `<plurals>` 각 `<item>` 의 본문이고, `<plurals>` 의 구조 요소인 `<item>` 은 해당하지 않는다. 본문에 자식 요소가 있는지로 판정하면 컴파일한 본문(en)에 태그가 없을 때 다음 컴파일에서 판정이 바뀌고, 지금 `values-xx` 출력도 이런 값을 CDATA 로 감싸 태그를 문자 그대로 표시한다. 변환 명령과, `base-values-locale` 설정 뒤의 추출기·컴파일러가 이런 리소스를 오류로 처리하므로(새로 추가한 리소스도 추출에서 실패하고, 추출을 실행하지 않는 `_compile --source` 는 컴파일러가 main 본문을 읽을 때 실패한다), 스타일이 필요한 문구는 `format="html"` 로 바꾼다 (likey-android 0건)
   - 기존 본문이 CDATA: CDATA 를 유지한다
-  - 그 외: `encodeAndroidStrings(value, false)` 뒤 `&`·`<`·`>` 를 엔티티로 이스케이프한다. html 이 아닌 리소스는 번역과 `l10n:defaultValue`(§3 에서 Android 이스케이프를 해석) 모두 표기 없는 텍스트이므로 같은 규칙을 적용한다. 지금 `encodeAndroidStrings`·`decodeAndroidStrings` 는 백슬래시를 처리하지 않으므로 둘 다 `\\` 를 처리하도록 수정한다. `values-xx` 출력도 같은 함수를 쓰고, likey-android 의 모든 `strings.xml` 에 백슬래시 문자열이 0건이라 기존 출력은 바뀌지 않는다. `values-xx` 처럼 특수문자가 있다고 CDATA 로 바꾸지 않는다 — `values-xx` 는 main 본문이 CDATA 인지로 CDATA 여부를 정하므로(`createValueNode` 의 `children.some(isCDataNode)`), main 본문을 CDATA 로 바꾸면 `values-xx` 출력도 바뀐다
+  - 그 외: `encodeAndroidStrings(value, false)` 뒤 `&`·`<`·`>` 를 엔티티로 이스케이프한다. 백슬래시는 지금 `encodeAndroidStrings`·`decodeAndroidStrings` 가 모두 처리하지 않고 `values-xx` 출력도 같으므로 1-2 범위에서 제외한다. `decodeAndroidStrings` 를 바꾸면 원문 키 도메인의 추출 키도 바뀌기 때문이다 (likey-android 의 모든 `strings.xml` 에 백슬래시 문자열 0건). `values-xx` 처럼 특수문자가 있다고 CDATA 로 바꾸지 않는다 — `values-xx` 는 main 본문이 CDATA 인지로 CDATA 여부를 정하므로(`createValueNode` 의 `children.some(isCDataNode)`), main 본문을 CDATA 로 바꾸면 `values-xx` 출력도 바뀐다
 - `values-en/` 은 지금처럼 출력한다. main `values/` 와 내용이 같아지지만, 제거는 1-2 범위에서 제외한다
 
 ## 5. 같은 공용 키의 속성 비교

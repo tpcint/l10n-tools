@@ -40,7 +40,7 @@
 }
 ```
 
-- 의미: main `values/strings.xml` 의 본문으로 출력할 locale. 설정하면 기본 문구는 `l10n:defaultValue` 에서만 읽는다
+- 의미: main `values/strings.xml` 의 본문으로 출력할 locale. 컴파일러는 이 locale 의 번역을 본문으로 출력하고, 설정하면 기본 문구는 `l10n:defaultValue` 에서만 읽는다. 이 문서에서 본문 출력에 쓰는 「en 번역」은 이 설정의 locale 번역을 가리킨다 (likey-android 는 `en`)
 - 검증 (위반하면 명령 시작 시 오류)
   - 도메인 `type` 이 `android`
   - `locales` 에 포함된 locale
@@ -87,13 +87,13 @@ rc 와 파일 상태가 다른 경우의 결과
   - 병합 모드의 제한: PR 에서 기존 키를 `l10n:key` 로 재사용하거나 이름만 바꾼 리소스는 그 키가 PR 의 `mergeKeys` 에 포함되지 않아, 다음 전체 동기화 전까지 main 본문도 갱신되지 않는다. `values-xx/` 에서 번역이 누락되는 #484 별도 과제(main 이 점유한 키의 재사용)와 같은 원인이므로 그 과제에서 함께 해결한다. 1-2 구현은 `mergeKeys` 를 그대로 따르므로, 그 과제가 재사용 키를 `mergeKeys` 에 포함하면 main 본문도 같은 경로로 갱신된다. 그때까지 개발자는 재사용하는 리소스의 본문을 기존 리소스의 본문과 같게 적는다 (§8)
 - 본문 값
   - `<string>`: en 번역 `other` → `l10n:defaultValue` → 기존 본문 유지 (둘 다 없으면 경고 로그를 기록한다)
-  - `<plurals>`: en 번역의 form 전체를 `<item>` 으로 출력 → 없으면 `l10n:defaultValue` 를 `quantity="other"` item 하나로 출력 → 둘 다 없으면 기존 본문 유지. Android 는 해당 quantity 의 item 이 없으면 `other` 를 쓰고, `other` 도 없으면 조회가 실패한다. 그래서 en 번역은 `other` form 이 있을 때만 사용하고, `one` 만 있는 부분 번역은 en 번역이 없는 것으로 간주한다
+  - `<plurals>`: en 번역의 form 전체를 `<item>` 으로 출력 → 없으면 `l10n:defaultValue` 를 `quantity="other"` item 하나로 출력 → 둘 다 없으면 기존 본문 유지. Android 는 해당 quantity 의 item 이 없으면 `other` 를 쓰고, `other` 도 없으면 조회가 실패한다. 그래서 en 번역은 `other` form 이 있을 때만 사용하고, `one` 만 있는 부분 번역은 en 번역이 없는 것으로 간주한다. `values-xx/`(`values-en/` 포함)의 부분 번역 출력은 지금 동작과 같고 1-2 범위에서 제외한다 — likey-android 의 복수형 리소스는 1건이고 모든 locale 번역에 `other` 가 있다
   - `translatable="false"`: 수정하지 않는다
 - 출력 방식: 추출기와 같은 htmlparser2(`withStartIndices`·`withEndIndices`)로 각 리소스 본문의 문자열 범위를 구하고, 파일 뒤쪽 리소스부터 본문 문자열만 치환한다. 속성·리소스 순서·주석·`tools:` 속성·들여쓰기·여러 줄 속성·XML 선언은 원문 그대로 유지된다. 결과가 원문과 같으면 파일을 저장하지 않는다
   - `<plurals>` 는 내부 item 을 다시 생성한다. 첫 item 앞의 공백을 들여쓰기 표본으로 쓴다
   - 빈 요소 `<string name="x"/>` 는 `<string name="x">값</string>` 으로 바꾼다
 - 본문 인코딩
-  - `format="html"` 리소스: 값을 htmlparser2 로 파싱해 태그는 원문 그대로 출력하고 텍스트 노드에만 Android 이스케이프를 적용한다. 텍스트의 엔티티는 그대로 둔다. 작은따옴표는 앞에 백슬래시가 없을 때만 `\'` 로 이스케이프한다 — html 리소스의 본문 추출값과 `l10n:defaultValue` 는 Android 이스케이프를 해석하지 않아 `\'` 를 포함할 수 있고, 번역 저장소의 번역은 이스케이프 없이 저장돼 있어(likey-android `values-xx` 의 html 리소스는 `Don\'t` 처럼 한 번만 이스케이프돼 출력된다) 두 표현을 함께 처리해야 한다. 마크업 여부를 `format` 속성으로만 판정하므로 컴파일을 반복해도 판정이 바뀌지 않는다. 값 전체에 `encodeAndroidStrings(value, true)` 를 적용하면 `<font color='red'>` 의 작은따옴표까지 `\'` 로 바뀌어 XML 을 파싱할 수 없다. 지금 `values-xx` 출력도 같은 방식이라 이 문제가 있으므로, 같은 인코딩 함수로 함께 수정한다 (likey-android 의 html 리소스는 큰따옴표만 써서 지금은 발생하지 않는다)
+  - `format="html"` 리소스: 값을 htmlparser2 로 파싱해 태그는 원문 그대로 출력하고 텍스트 노드에만 Android 이스케이프를 적용한다. 텍스트의 엔티티는 그대로 두고, 엔티티 참조로 시작하지 않는 `&` 는 `&amp;` 로 이스케이프한다 (`R&D` → `R&amp;D`). 작은따옴표는 앞에 백슬래시가 없을 때만 `\'` 로 이스케이프한다 — html 리소스의 본문 추출값과 `l10n:defaultValue` 는 Android 이스케이프를 해석하지 않아 `\'` 를 포함할 수 있고, 번역 저장소의 번역은 이스케이프 없이 저장돼 있어(likey-android `values-xx` 의 html 리소스는 `Don\'t` 처럼 한 번만 이스케이프돼 출력된다) 두 표현을 함께 처리해야 한다. 마크업 여부를 `format` 속성으로만 판정하므로 컴파일을 반복해도 판정이 바뀌지 않는다. 값 전체에 `encodeAndroidStrings(value, true)` 를 적용하면 `<font color='red'>` 의 작은따옴표까지 `\'` 로 바뀌어 XML 을 파싱할 수 없다. 지금 `values-xx` 출력도 같은 방식이라 이 문제가 있으므로, 같은 인코딩 함수로 함께 수정한다 (likey-android 의 html 리소스는 큰따옴표만 써서 지금은 발생하지 않는다)
   - html 이 아닌 리소스의 자식 요소(`<b>`·`<xliff:g>` 등)는 지원하지 않는다. 본문에 자식 요소가 있는지로 판정하면 컴파일한 본문(en)에 태그가 없을 때 다음 컴파일에서 판정이 바뀌고, 지금 `values-xx` 출력도 이런 값을 CDATA 로 감싸 태그를 문자 그대로 표시한다. 변환 명령과, `base-values-locale` 설정 뒤의 추출기가 이런 리소스를 오류로 처리하므로(새로 추가한 리소스도 모든 명령의 추출에서 실패한다), 스타일이 필요한 문구는 `format="html"` 로 바꾼다 (likey-android 0건)
   - 기존 본문이 CDATA: CDATA 를 유지한다
   - 그 외: `encodeAndroidStrings(value, false)` 뒤 `&`·`<`·`>` 를 엔티티로 이스케이프한다. 백슬래시는 지금 `encodeAndroidStrings`·`decodeAndroidStrings` 가 모두 처리하지 않고 `values-xx` 출력도 같으므로 1-2 범위에서 제외한다 (likey-android 의 모든 `strings.xml` 에 백슬래시 문자열 0건). `values-xx` 처럼 특수문자가 있다고 CDATA 로 바꾸지 않는다 — `values-xx` 는 main 본문이 CDATA 인지로 CDATA 여부를 정하므로(`createValueNode` 의 `children.some(isCDataNode)`), main 본문을 CDATA 로 바꾸면 `values-xx` 출력도 바뀐다

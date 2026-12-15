@@ -84,7 +84,7 @@ rc 와 파일 상태가 다른 경우의 결과
 - 대상: `base-values-locale` 이 설정된 도메인의 각 모듈 main `values/strings.xml`
   - 전체 모드: 번역 대상 리소스 전체
   - 병합 모드(`sync --source`·`_compile --source`): `mergeKeys` 에 해당하는 리소스만
-  - 병합 모드의 제한: PR 에서 기존 키를 `l10n:key` 로 재사용하거나 이름만 바꾼 리소스는 그 키가 PR 의 `mergeKeys` 에 포함되지 않아, 다음 전체 동기화 전까지 main 본문도 갱신되지 않는다. `values-xx/` 에서 번역이 누락되는 #484 별도 과제(main 이 점유한 키의 재사용)와 같은 원인이므로 그 과제에서 함께 해결한다. 그때까지 개발자는 재사용하는 리소스의 본문을 기존 리소스의 본문과 같게 적는다 (§8)
+  - 병합 모드의 제한: PR 에서 기존 키를 `l10n:key` 로 재사용하거나 이름만 바꾼 리소스는 그 키가 PR 의 `mergeKeys` 에 포함되지 않아, 다음 전체 동기화 전까지 main 본문도 갱신되지 않는다. `values-xx/` 에서 번역이 누락되는 #484 별도 과제(main 이 점유한 키의 재사용)와 같은 원인이므로 그 과제에서 함께 해결한다. 1-2 구현은 `mergeKeys` 를 그대로 따르므로, 그 과제가 재사용 키를 `mergeKeys` 에 포함하면 main 본문도 같은 경로로 갱신된다. 그때까지 개발자는 재사용하는 리소스의 본문을 기존 리소스의 본문과 같게 적는다 (§8)
 - 본문 값
   - `<string>`: en 번역 `other` → `l10n:defaultValue` → 기존 본문 유지 (둘 다 없으면 경고 로그를 기록한다)
   - `<plurals>`: en 번역의 form 전체를 `<item>` 으로 출력 → 없으면 `l10n:defaultValue` 를 `quantity="other"` item 하나로 출력 → 둘 다 없으면 기존 본문 유지. Android 는 해당 quantity 의 item 이 없으면 `other` 를 쓰고, `other` 도 없으면 조회가 실패한다. 그래서 en 번역은 `other` form 이 있을 때만 사용하고, `one` 만 있는 부분 번역은 en 번역이 없는 것으로 간주한다
@@ -93,9 +93,10 @@ rc 와 파일 상태가 다른 경우의 결과
   - `<plurals>` 는 내부 item 을 다시 생성한다. 첫 item 앞의 공백을 들여쓰기 표본으로 쓴다
   - 빈 요소 `<string name="x"/>` 는 `<string name="x">값</string>` 으로 바꾼다
 - 본문 인코딩
-  - 마크업 값 — `format="html"` 리소스, 또는 기존 본문에 자식 요소(`<b>`·`<xliff:g>` 등)가 있는 리소스: 값을 htmlparser2 로 파싱해 태그는 원문 그대로 출력하고 텍스트 노드에만 Android 이스케이프를 적용한다. html 리소스는 텍스트의 엔티티를 그대로 두고, 그 외 리소스는 텍스트의 `&`·`<`·`>` 를 엔티티로 이스케이프한다. 값 전체에 `encodeAndroidStrings(value, true)` 를 적용하면 `<font color='red'>` 의 작은따옴표까지 `\'` 로 바뀌어 XML 을 파싱할 수 없다. 지금 `values-xx` 출력도 같은 방식이라 이 문제가 있으므로, 같은 인코딩 함수로 함께 수정한다 (likey-android 의 html 리소스는 큰따옴표만 써서 지금은 발생하지 않는다. 자식 요소가 있는 html 아닌 리소스는 0건)
+  - `format="html"` 리소스: 값을 htmlparser2 로 파싱해 태그는 원문 그대로 출력하고 텍스트 노드에만 Android 이스케이프를 적용한다. 텍스트의 엔티티는 그대로 둔다. 마크업 여부를 `format` 속성으로만 판정하므로 컴파일을 반복해도 판정이 바뀌지 않는다. 값 전체에 `encodeAndroidStrings(value, true)` 를 적용하면 `<font color='red'>` 의 작은따옴표까지 `\'` 로 바뀌어 XML 을 파싱할 수 없다. 지금 `values-xx` 출력도 같은 방식이라 이 문제가 있으므로, 같은 인코딩 함수로 함께 수정한다 (likey-android 의 html 리소스는 큰따옴표만 써서 지금은 발생하지 않는다)
+  - html 이 아닌 리소스의 자식 요소(`<b>`·`<xliff:g>` 등)는 지원하지 않는다. 본문에 자식 요소가 있는지로 판정하면 컴파일한 본문(en)에 태그가 없을 때 다음 컴파일에서 판정이 바뀌고, 지금 `values-xx` 출력도 이런 값을 CDATA 로 감싸 태그를 문자 그대로 표시한다. 변환 명령이 이런 리소스를 오류로 처리하므로, 스타일이 필요한 문구는 `format="html"` 로 바꾼다 (likey-android 0건)
   - 기존 본문이 CDATA: CDATA 를 유지한다
-  - 그 외: `encodeAndroidStrings(value, false)` 뒤 `&`·`<`·`>` 를 엔티티로 이스케이프한다. `values-xx` 처럼 특수문자가 있다고 CDATA 로 바꾸지 않는다 — `values-xx` 는 main 본문이 CDATA 인지로 CDATA 여부를 정하므로(`createValueNode` 의 `children.some(isCDataNode)`), main 본문을 CDATA 로 바꾸면 `values-xx` 출력도 바뀐다
+  - 그 외: `encodeAndroidStrings(value, false)` 뒤 `&`·`<`·`>` 를 엔티티로 이스케이프한다. 백슬래시는 지금 `encodeAndroidStrings`·`decodeAndroidStrings` 가 모두 처리하지 않고 `values-xx` 출력도 같으므로 1-2 범위에서 제외한다 (likey-android 의 모든 `strings.xml` 에 백슬래시 문자열 0건). `values-xx` 처럼 특수문자가 있다고 CDATA 로 바꾸지 않는다 — `values-xx` 는 main 본문이 CDATA 인지로 CDATA 여부를 정하므로(`createValueNode` 의 `children.some(isCDataNode)`), main 본문을 CDATA 로 바꾸면 `values-xx` 출력도 바뀐다
 - `values-en/` 은 지금처럼 출력한다. main `values/` 와 내용이 같아지지만, 제거는 1-2 범위에서 제외한다
 
 ## 5. 같은 공용 키의 속성 비교
@@ -107,6 +108,7 @@ rc 와 파일 상태가 다른 경우의 결과
 
 - 위치: syncer-l10n-storage `buildKeyChanges` 에서 공용 키를 생성 대상으로 판정한 지점. 생성 대상 전체를 확인해 한 번에 오류를 발생시킨다
 - 조건: 도메인에 `base-values-locale` 이 설정돼 있고 생성할 공용 키의 `defaultValue` 가 없다. `l10n:draft="true"` 키도 해당한다
+- 다른 태그의 기존 키: syncer 는 이 태그로 점유된 키만 조회(`listKeysToServeByTag`)하므로, 다른 플랫폼 태그에만 있는 공용 키를 재사용해도 생성 대상으로 판정하고 서버가 태그를 추가한다. 이 키를 신규 키로 오판하지 않도록, 후보가 있을 때만 프로젝트 전체 키(`listAllKeysToServe`)를 조회해 이미 있는 공용 키는 검사에서 제외한다. 어느 태그에서도 점유되지 않은 키는 이 조회에 포함되지 않아 신규 키로 판정된다 — `l10n:defaultValue` 를 추가하면 해결되고, 서버의 기존 번역은 바뀌지 않는다
 - 적용 명령: syncer 를 실행하는 `sync`·`upload`·`download`. `-n` 도 포함한다. `check` 는 `--force-sync` 를 지정했거나 번역 캐시가 없을 때만 syncer 를 실행하므로 그때만 해당한다
   - PR 의 L10n 체크는 `pr-l10n.yml` 이 `check --source` 앞에 실행하는 `sync --source` 단계에서 머지 전에 실패한다
   - `download` 도 실패로 처리한다. 잘못된 키 이름이 모든 명령의 추출에서 실패하는 것과 같은 파일 오류이기 때문이다
@@ -132,7 +134,7 @@ rc 와 파일 상태가 다른 경우의 결과
   | `<string>` | 본문 추출값(`getAndroidXmlStringContent`)을 §3 규칙으로 인코딩해 시작 태그의 마지막 속성 뒤에 추가한다 |
   | `format="html"` | 마크업을 엔티티로 이스케이프한다. 본문의 `&amp;` 는 `&amp;amp;` 가 된다 |
   | CDATA | 추출값을 인코딩한다. 표현할 수 없으면 오류 (§3) |
-  | `<xliff:g>` (html 아님) | 추출값에 태그 문자열이 포함되므로 엔티티로 이스케이프해 그대로 보존한다 |
+  | html 이 아닌 리소스의 자식 요소(`<b>`·`<xliff:g>` 등) | 오류. `format="html"` 로 바꾼 뒤 다시 실행한다 (§4) |
   | `<plurals>` | `quantity="other"` item(없으면 첫 item)의 추출값을 `<plurals>` 의 `l10n:defaultValue` 로 추가한다. item 별 기본 문구는 두지 않는다 — ko 의 복수형은 `other` 하나이고 syncer 도 `defaultText: { other }` 하나로 등록한다 (#484 확정) |
   | 본문이 비어 있음 | 건너뛰고 그 리소스를 로그에 기록한다 |
 
@@ -150,7 +152,7 @@ rc 와 파일 상태가 다른 경우의 결과
 | 새 리소스 추가 | `l10n:defaultValue` 에 한국어 문구를 적는다(필수). 본문도 같은 한국어로 적는다 — en 번역이 생기면 컴파일러가 en 으로 바꾼다 |
 | ko 문구 수정 | 번역 저장소에서 ko 를 수정한다. `l10n:defaultValue` 는 같은 문구로 수정하거나 삭제한다 |
 | en 문구 수정 | 번역 저장소에서 en 을 수정한다. 본문은 직접 수정하지 않는다 (컴파일할 때 덮어쓴다) |
-| 리소스 이름 변경 | `l10n:key` 에 이전 이름을 지정한다. 이미 등록된 키이므로 `l10n:defaultValue` 는 없어도 된다. `l10n:key` 를 누락하면 신규 키로 판정돼 L10n 체크가 실패한다 |
+| 리소스 이름 변경 | `l10n:key` 에 이전 이름을 지정한다. 이미 등록된 키이므로 `l10n:defaultValue` 는 없어도 된다. `l10n:key` 를 누락하면 번역이 없는 신규 키가 생성된다(`renamed-key` 경고). 그 리소스의 `l10n:defaultValue` 를 삭제한 상태면 L10n 체크가 실패한다 |
 | 다른 리소스의 키 재사용 | `l10n:key` 만 지정한다. 본문은 기존 리소스의 본문과 같게 적는다 — 병합 모드 컴파일은 이 리소스의 본문을 갱신하지 않고, 머지 뒤 전체 동기화에서 컴파일러가 출력한다 (§4) |
 | 확정되지 않은 문구 | `l10n:draft="true"` 와 `l10n:defaultValue` 를 함께 지정한다 |
 | `l10n:defaultValue` 삭제 | 키가 등록된 뒤에는 언제든 삭제할 수 있다 |

@@ -9,13 +9,13 @@
 - **활성화 방법**: rc 도메인 설정 `"base-values-locale": "en"` (android 도메인 전용)
 - **활성화하면**: 추출기는 본문을 기본 문구로 읽지 않고, 컴파일러는 main `values/strings.xml` 의 본문을 「en 번역 → `l10n:defaultValue` → 기존 본문 유지」 순으로 출력하고, syncer 는 `l10n:defaultValue` 가 없는 신규 공용 키를 오류로 처리한다
 - **main `values/` 출력 방식**: 지금 컴파일러의 XML 왕복 변환은 주석을 제거하고 `&amp;` 를 `&` 로 바꾸므로 쓸 수 없다. 리소스 본문의 문자열 범위만 치환한다
-- **변환 명령**: `l10n-android-move-default-values` (plugin-android 의 bin, `--dry-run` 지원, 쓰기 전에 추출 결과가 같은지 검증)
+- **변환 명령**: `l10n-android-move-default-values` (plugin-android 의 bin, `--dry-run` 지원, 저장 전에 추출 결과가 같은지 검증)
 - **선행 변경**: `l10n:defaultValue` 를 본문과 같은 Android 이스케이프(`\n`·`\'`)로 해석
 - **구현 PR**: 4개 (§10)
 
 ## 1. 확인한 현재 동작 (설계 근거)
 
-1. likey-android rc(`tools/.l10nrc`)에 `default-locale` 이 없다. 그래서 컴파일러의 `locale === defaultLocale` 분기(main `values/` 를 다시 쓰는 경로)에 해당하는 locale 이 없고, ko 는 `values-ko` 로 출력된다. 지금 main `values/` 를 수정하는 l10n-tools 경로는 없다
+1. likey-android rc(`tools/.l10nrc`)에 `default-locale` 이 없다. 그래서 컴파일러의 `locale === defaultLocale` 분기(main `values/` 를 다시 저장하는 경로)에 해당하는 locale 이 없고, ko 는 `values-ko` 로 출력된다. 지금 main `values/` 를 수정하는 l10n-tools 경로는 없다
 2. 컴파일러의 XML 왕복(`parseAndroidXml` → `buildAndroidXml`, fast-xml-parser)을 직접 실행해 확인한 결과:
    - 주석이 제거된다 (likey-android main `values/` 의 주석: app 15·presentation 19·chat 5·creator-switch 1)
    - 본문의 `&amp;` 가 `&` 로 출력돼 잘못된 XML 이 된다
@@ -77,7 +77,7 @@ rc 와 파일 상태가 다른 경우의 결과
 - 문제: 지금 규칙은 「속성을 XML 디코딩한 값 = 본문 추출값」이다. 본문 추출은 html 이 아니면 Android 이스케이프(`\n`·`\'`·`\"`·`\@`·`\uXXXX`)를 해석한다. 그래서 개발자가 본문처럼 `l10n:defaultValue="첫 줄\n둘째 줄"` 로 적으면 백슬래시와 `n` 이 그대로 ko 로 등록되고, 개행은 `&#10;` 로만 적을 수 있다. 1-2 부터는 개발자가 모든 새 리소스에 이 속성을 적는다
 - 결정안: html 이 아닌 리소스의 `l10n:defaultValue` 는 XML 디코딩 뒤 `decodeAndroidStrings` 를 적용한다. 본문과 같은 이스케이프로 적으면 된다. `format="html"` 리소스는 지금처럼 XML 디코딩만 한다 (본문도 마크업 그대로 추출한다)
 - 호환: likey-android 의 `l10n:defaultValue` 사용은 0건이고 README 가 「지금 쓰지 않습니다」로 안내하므로 기존 등록 결과에 영향이 없다
-- 표현할 수 없는 값: CDATA 본문은 Android 이스케이프를 해석하지 않고 추출하므로, `\n` 두 글자를 그대로 포함한 CDATA 본문은 속성으로 표현할 수 없다. 변환 명령이 그 리소스를 오류로 출력한다 (likey-android CDATA 0건)
+- 표현할 수 없는 값: CDATA 본문은 Android 이스케이프를 해석하지 않고 추출하므로, `\n` 두 글자를 그대로 포함한 CDATA 본문은 속성으로 표현할 수 없다. 변환 명령이 그 리소스를 오류 로그에 기록한다 (likey-android CDATA 0건)
 
 ## 4. 컴파일러: main `values/` 본문 출력
 
@@ -85,10 +85,10 @@ rc 와 파일 상태가 다른 경우의 결과
   - 전체 모드: 번역 대상 리소스 전체
   - 병합 모드(`sync --source`·`_compile --source`): `mergeKeys` 에 해당하는 리소스만
 - 본문 값
-  - `<string>`: en 번역 `other` → `l10n:defaultValue` → 기존 본문 유지 (둘 다 없으면 경고를 출력한다)
+  - `<string>`: en 번역 `other` → `l10n:defaultValue` → 기존 본문 유지 (둘 다 없으면 경고 로그를 기록한다)
   - `<plurals>`: en 번역의 form 전체를 `<item>` 으로 출력 → 없으면 `l10n:defaultValue` 를 `quantity="other"` item 하나로 출력 → 둘 다 없으면 기존 본문 유지. Android 는 해당 quantity 의 item 이 없으면 `other` 를 쓴다
   - `translatable="false"`: 수정하지 않는다
-- 출력 방식: 추출기와 같은 htmlparser2(`withStartIndices`·`withEndIndices`)로 각 리소스 본문의 문자열 범위를 구하고, 파일 뒤쪽 리소스부터 본문 문자열만 치환한다. 속성·리소스 순서·주석·`tools:` 속성·들여쓰기·여러 줄 속성·XML 선언은 원문 그대로 유지된다. 결과가 원문과 같으면 파일을 쓰지 않는다
+- 출력 방식: 추출기와 같은 htmlparser2(`withStartIndices`·`withEndIndices`)로 각 리소스 본문의 문자열 범위를 구하고, 파일 뒤쪽 리소스부터 본문 문자열만 치환한다. 속성·리소스 순서·주석·`tools:` 속성·들여쓰기·여러 줄 속성·XML 선언은 원문 그대로 유지된다. 결과가 원문과 같으면 파일을 저장하지 않는다
   - `<plurals>` 는 내부 item 을 다시 생성한다. 첫 item 앞의 공백을 들여쓰기 표본으로 쓴다
   - 빈 요소 `<string name="x"/>` 는 `<string name="x">값</string>` 으로 바꾼다
 - 본문 인코딩
@@ -109,7 +109,7 @@ rc 와 파일 상태가 다른 경우의 결과
 - 적용 명령: syncer 를 실행하는 `sync`·`upload`·`download`·`check`(`--source`·`--force-sync`). `-n` 도 포함한다
   - PR 의 L10n 체크(`pr-l10n.yml` 의 `sync --source`)에서 머지 전에 실패한다
   - `download` 도 실패로 처리한다. 잘못된 키 이름이 모든 명령의 추출에서 실패하는 것과 같은 파일 오류이기 때문이다
-- 오프라인 명령(`update`·`_extractKeys`·`--source` 없는 `_compile`): 키를 생성하지 않으므로 검사하지 않는다. 컴파일러가 en 번역과 `l10n:defaultValue` 가 모두 없는 리소스의 본문을 유지하고 경고를 출력한다
+- 오프라인 명령(`update`·`_extractKeys`·`--source` 없는 `_compile`): 키를 생성하지 않으므로 검사하지 않는다. 컴파일러가 en 번역과 `l10n:defaultValue` 가 모두 없는 리소스의 본문을 유지하고 경고 로그를 기록한다
 - 오류 메시지 (기존 메시지처럼 영문)
 
   ```
@@ -121,26 +121,26 @@ rc 와 파일 상태가 다른 경우의 결과
 ## 7. 일회성 변환 명령
 
 - 이름·형태: `l10n-android-move-default-values [-r rcfile] [-d domains] [--dry-run]`. plugin-android 의 bin 으로 둔다 (`l10n-android-diff-keys` 와 같은 방식). 대상 파일은 rc 의 `modules`(없으면 `res-dir`)로 정하며 추출기와 같다
-- 실행 조건: 도메인에 `base-values-locale` 이 설정돼 있으면 실행을 거부한다. 설정 뒤에는 등록된 키의 본문이 en 일 수 있어 en 을 기본 문구로 옮기게 된다. 따라서 순서는 변환 → rc 설정이다
+- 실행 조건: 도메인에 `base-values-locale` 이 설정돼 있으면 실행을 거부한다. 설정 뒤에는 등록된 키의 본문이 en 일 수 있어 en 을 기본 문구로 이동하게 된다. 따라서 순서는 변환 → rc 설정이다
 - 리소스별 처리
 
   | 리소스 | 처리 |
   |---|---|
   | `translatable="false"` | 건너뛴다 |
-  | `l10n:defaultValue` 가 이미 있음 | 수정하지 않는다. 본문 추출값과 다르면 그 리소스를 출력한다 |
+  | `l10n:defaultValue` 가 이미 있음 | 수정하지 않는다. 본문 추출값과 다르면 그 리소스를 로그에 기록한다 |
   | `<string>` | 본문 추출값(`getAndroidXmlStringContent`)을 §3 규칙으로 인코딩해 시작 태그의 마지막 속성 뒤에 추가한다 |
   | `format="html"` | 마크업을 엔티티로 이스케이프한다. 본문의 `&amp;` 는 `&amp;amp;` 가 된다 |
   | CDATA | 추출값을 인코딩한다. 표현할 수 없으면 오류 (§3) |
   | `<xliff:g>` (html 아님) | 추출값에 태그 문자열이 포함되므로 엔티티로 이스케이프해 그대로 보존한다 |
   | `<plurals>` | `quantity="other"` item(없으면 첫 item)의 추출값을 `<plurals>` 의 `l10n:defaultValue` 로 추가한다. item 별 기본 문구는 두지 않는다 — ko 의 복수형은 `other` 하나이고 syncer 도 `defaultText: { other }` 하나로 등록한다 (#484 확정) |
-  | 본문이 비어 있음 | 건너뛰고 그 리소스를 출력한다 |
+  | 본문이 비어 있음 | 건너뛰고 그 리소스를 로그에 기록한다 |
 
 - 본문은 수정하지 않는다. en 본문은 이후 컴파일러가 출력한다
 - `xmlns:l10n` 이 없으면 `<resources` 시작 태그에 선언을 추가한다 (likey-android 는 tpcint/likey-android#2424 로 선언돼 있다)
-- 쓰기 전 검증: 변환 전 파일을 지금 규칙(「`l10n:defaultValue` → 본문」)으로, 변환 후 파일을 1-2 규칙(「`l10n:defaultValue` 만」)으로 추출해 키·복수형 여부·기본 문구·`draft` 가 모두 같을 때만 파일을 쓴다. 다르면 그 파일을 쓰지 않고 리소스 목록을 출력하며 종료 코드 1 로 끝난다
-- 출력: 모듈별 변환 건수, 건너뛴 건수(사유별), 오류. `--dry-run` 은 같은 집계와 검증만 실행하고 파일을 쓰지 않는다
+- 저장 전 검증: 변환 전 파일을 지금 규칙(「`l10n:defaultValue` → 본문」)으로, 변환 후 파일을 1-2 규칙(「`l10n:defaultValue` 만」)으로 추출해 키·복수형 여부·기본 문구·`draft` 가 모두 같을 때만 파일을 저장한다. 다르면 그 파일을 저장하지 않고 리소스 목록을 로그에 기록하고 종료 코드 1 로 끝난다
+- 로그: 모듈별 변환 건수, 건너뛴 건수(사유별), 오류. `--dry-run` 은 같은 집계와 검증만 실행하고 파일을 저장하지 않는다
 - 재실행: `l10n:defaultValue` 가 있는 리소스는 건너뛰므로 결과가 같다
-- 본문이 이미 영어인 리소스(§1-4)도 본문을 그대로 옮긴다. 등록된 키의 `l10n:defaultValue` 는 syncer 가 쓰지 않으므로 번역 저장소의 ko 는 바뀌지 않는다
+- 본문이 이미 영어인 리소스(§1-4)도 본문을 그대로 `l10n:defaultValue` 로 이동한다. 등록된 키의 `l10n:defaultValue` 는 syncer 가 쓰지 않으므로 번역 저장소의 ko 는 바뀌지 않는다
 
 ## 8. 1-2 적용 뒤 개발자 작업 방식
 
@@ -208,5 +208,5 @@ likey-android README 「번역 키와 `l10n:` 속성」 절에서 바꿀 내용
 | 같은 키 속성 비교 | `null` 은 비교에서 제외 (§5) | 지금처럼 `null` 과 값도 다름으로 판정 |
 | 필수 검사를 실행하는 명령 | `download` 포함, syncer 를 실행하는 모든 명령에서 오류 (§6) | `download` 는 경고만 |
 | 변환 명령 형태 | plugin-android bin (§7) | `l10n` 하위 명령 |
-| 본문이 번역 저장소의 ko 와 다른 리소스 | 본문을 그대로 옮긴다 (§7) | 캐시의 ko 번역을 옮긴다 |
+| 본문이 번역 저장소의 ko 와 다른 리소스 | 본문을 `l10n:defaultValue` 로 이동 (§7) | 캐시의 ko 번역을 `l10n:defaultValue` 에 기록 |
 | `values-en/` | 유지 (§4) | 1-2 에서 함께 제거 |

@@ -94,7 +94,7 @@ rc 와 파일 상태가 다른 경우의 결과
   - 빈 요소 `<string name="x"/>` 는 `<string name="x">값</string>` 으로 바꾼다
 - 본문 인코딩
   - `format="html"` 리소스: 값을 htmlparser2 로 파싱해 태그는 원문 그대로 출력하고 텍스트 노드에만 Android 이스케이프를 적용한다. 텍스트의 엔티티는 그대로 둔다. 작은따옴표는 앞에 백슬래시가 없을 때만 `\'` 로 이스케이프한다 — html 리소스의 본문 추출값과 `l10n:defaultValue` 는 Android 이스케이프를 해석하지 않아 `\'` 를 포함할 수 있고, 번역 저장소의 번역은 이스케이프 없이 저장돼 있어(likey-android `values-xx` 의 html 리소스는 `Don\'t` 처럼 한 번만 이스케이프돼 출력된다) 두 표현을 함께 처리해야 한다. 마크업 여부를 `format` 속성으로만 판정하므로 컴파일을 반복해도 판정이 바뀌지 않는다. 값 전체에 `encodeAndroidStrings(value, true)` 를 적용하면 `<font color='red'>` 의 작은따옴표까지 `\'` 로 바뀌어 XML 을 파싱할 수 없다. 지금 `values-xx` 출력도 같은 방식이라 이 문제가 있으므로, 같은 인코딩 함수로 함께 수정한다 (likey-android 의 html 리소스는 큰따옴표만 써서 지금은 발생하지 않는다)
-  - html 이 아닌 리소스의 자식 요소(`<b>`·`<xliff:g>` 등)는 지원하지 않는다. 본문에 자식 요소가 있는지로 판정하면 컴파일한 본문(en)에 태그가 없을 때 다음 컴파일에서 판정이 바뀌고, 지금 `values-xx` 출력도 이런 값을 CDATA 로 감싸 태그를 문자 그대로 표시한다. 변환 명령이 이런 리소스를 오류로 처리하므로, 스타일이 필요한 문구는 `format="html"` 로 바꾼다 (likey-android 0건)
+  - html 이 아닌 리소스의 자식 요소(`<b>`·`<xliff:g>` 등)는 지원하지 않는다. 본문에 자식 요소가 있는지로 판정하면 컴파일한 본문(en)에 태그가 없을 때 다음 컴파일에서 판정이 바뀌고, 지금 `values-xx` 출력도 이런 값을 CDATA 로 감싸 태그를 문자 그대로 표시한다. 변환 명령과, `base-values-locale` 설정 뒤의 추출기가 이런 리소스를 오류로 처리하므로(새로 추가한 리소스도 모든 명령의 추출에서 실패한다), 스타일이 필요한 문구는 `format="html"` 로 바꾼다 (likey-android 0건)
   - 기존 본문이 CDATA: CDATA 를 유지한다
   - 그 외: `encodeAndroidStrings(value, false)` 뒤 `&`·`<`·`>` 를 엔티티로 이스케이프한다. 백슬래시는 지금 `encodeAndroidStrings`·`decodeAndroidStrings` 가 모두 처리하지 않고 `values-xx` 출력도 같으므로 1-2 범위에서 제외한다 (likey-android 의 모든 `strings.xml` 에 백슬래시 문자열 0건). `values-xx` 처럼 특수문자가 있다고 CDATA 로 바꾸지 않는다 — `values-xx` 는 main 본문이 CDATA 인지로 CDATA 여부를 정하므로(`createValueNode` 의 `children.some(isCDataNode)`), main 본문을 CDATA 로 바꾸면 `values-xx` 출력도 바뀐다
 - `values-en/` 은 지금처럼 출력한다. main `values/` 와 내용이 같아지지만, 제거는 1-2 범위에서 제외한다
@@ -140,7 +140,7 @@ rc 와 파일 상태가 다른 경우의 결과
 
 - 본문은 수정하지 않는다. en 본문은 이후 컴파일러가 출력한다
 - `xmlns:l10n` 이 없으면 `<resources` 시작 태그에 선언을 추가한다 (likey-android 는 tpcint/likey-android#2424 로 선언돼 있다)
-- 저장 전 검증: 변환 전 파일을 지금 규칙(「`l10n:defaultValue` → 본문」)으로, 변환 후 파일을 1-2 규칙(「`l10n:defaultValue` 만」)으로 추출해 키·복수형 여부·기본 문구·`draft` 가 모두 같을 때만 파일을 저장한다. 다르면 그 파일을 저장하지 않고 리소스 목록을 로그에 기록하고 종료 코드 1 로 끝난다
+- 저장 전 검증: 변환 전 파일을 지금 규칙(「`l10n:defaultValue` → 본문」)으로, 변환 후 파일을 1-2 규칙(「`l10n:defaultValue` 만」)으로 추출해 키·복수형 여부·기본 문구·`draft` 가 모두 같을 때만 파일을 저장한다. 빈 기본 문구(`""`)는 `null` 과 같게 비교한다 — syncer 는 빈 기본 문구로 `defaultText` 를 등록하지 않으므로(`buildCreatingKey` 의 `if (idKey.defaultValue)`) 두 값의 결과가 같다. 다르면 그 파일을 저장하지 않고 리소스 목록을 로그에 기록하고 종료 코드 1 로 끝난다
 - 로그: 모듈별 변환 건수, 건너뛴 건수(사유별), 오류. `--dry-run` 은 같은 집계와 검증만 실행하고 파일을 저장하지 않는다
 - 재실행: `l10n:defaultValue` 가 있는 리소스는 건너뛰므로 결과가 같다
 - 본문이 이미 영어인 리소스(§1-4)도 본문을 그대로 `l10n:defaultValue` 로 이동한다. 등록된 키의 `l10n:defaultValue` 는 syncer 가 쓰지 않으므로 번역 저장소의 ko 는 바뀌지 않는다
@@ -194,7 +194,7 @@ likey-android README 「번역 키와 `l10n:` 속성」 절에서 바꿀 내용
 | 순서 | PR | 내용 |
 |---|---|---|
 | 1 | `feat(plugin-android)` | `l10n:defaultValue` 를 본문과 같은 Android 이스케이프로 해석 (§3). 독립 |
-| 2 | `feat(core)` | `base-values-locale` rc 설정·검증·`l10nrc.schema.json` 생성, 추출기 연결(`bodyAsDefaultValue`), 같은 키 비교의 `null` 제외(§5), syncer 필수 검사(§6). 이 PR 만 릴리스돼도 en 을 ko 로 등록하는 경우는 생기지 않는다 (컴파일러는 아직 `values/` 를 수정하지 않는다) |
+| 2 | `feat(core)` | `base-values-locale` rc 설정·검증·`l10nrc.schema.json` 생성, 추출기 연결(`bodyAsDefaultValue`, html 이 아닌 리소스의 자식 요소 오류), 같은 키 비교의 `null` 제외(§5), syncer 필수 검사(§6). 이 PR 만 릴리스돼도 en 을 ko 로 등록하는 경우는 생기지 않는다 (컴파일러는 아직 `values/` 를 수정하지 않는다) |
 | 3 | `feat(plugin-android)` | 컴파일러의 main `values/` 본문 출력, 전체·병합 모드 (§4) |
 | 4 | `feat(plugin-android)` | 변환 명령 (§7) |
 

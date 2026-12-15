@@ -1,4 +1,7 @@
 import { XMLBuilder, XMLParser } from 'fast-xml-parser'
+import { parseDocument } from 'htmlparser2'
+import { type ChildNode, isCDATA, isComment, isTag, isText } from 'domhandler'
+import { decode as decodeHtmlEntities } from 'he'
 
 type Alphabet =
   'a' | 'b' | 'c' | 'd' | 'e' | 'f' | 'g' | 'h' | 'i' | 'j' |
@@ -149,4 +152,101 @@ export function decodeAndroidStrings(value: string): string {
         throw new Error(`unknown android escape code: ${p1} of '${value}'`)
     }
   })
+}
+
+/** XML 텍스트에 그대로 쓸 수 없는 `&`·`<`·`>` 를 엔티티로 바꾼다 */
+export function escapeXmlText(value: string): string {
+  return value.replace(/[&<>]/g, m => m === '&' ? '&amp;' : m === '<' ? '&lt;' : '&gt;')
+}
+
+/** 큰따옴표로 감싸는 XML 속성 값으로 바꾼다. 탭·줄바꿈은 XML 파서가 공백으로 바꾸므로 문자 참조로 적는다 */
+export function escapeXmlAttr(value: string): string {
+  return value.replace(/[&<>"\t\n\r]/g, m => {
+    switch (m) {
+      case '&': return '&amp;'
+      case '<': return '&lt;'
+      case '>': return '&gt;'
+      case '"': return '&quot;'
+      default: return `&#${m.charCodeAt(0)};`
+    }
+  })
+}
+
+/**
+ * `l10n:defaultValue` 속성을 XML 디코딩한 값을 기본 문구로 바꾼다.
+ * html 이 아닌 리소스는 본문과 같은 Android 이스케이프(`\n`·`\'`)로 적고, html 리소스는 본문처럼 마크업 그대로 적는다.
+ */
+export function decodeDefaultValueAttr(value: string, isHtml: boolean): string {
+  return isHtml ? value : decodeAndroidStrings(value)
+}
+
+/** {@link decodeDefaultValueAttr} 로 읽으면 `value` 가 되는 XML 속성 값 */
+export function encodeDefaultValueAttr(value: string, isHtml: boolean): string {
+  return escapeXmlAttr(isHtml ? value : encodeAndroidStrings(value, false))
+}
+
+/** html 이 아닌 리소스의 본문. CDATA 로 감싸지 않은 본문에 쓴다 */
+export function encodeAndroidTextBody(value: string): string {
+  return escapeXmlText(encodeAndroidStrings(value, false))
+}
+
+/**
+ * `format="html"` 리소스의 본문. 값은 출처와 관계없이 Android 표기로 간주한다.
+ * 태그 구조는 그대로 두고 텍스트와 속성 값만 디코딩한 뒤 다시 인코딩하므로, `R&D`·`&nbsp;` 같은 입력도 올바른 XML 이 된다.
+ * - 텍스트: 백슬래시 시퀀스와 큰따옴표(공백 보존 표기)는 그대로 두고, 이스케이프되지 않은 작은따옴표만 `\'` 로 바꾼다
+ * - 속성 값: XML 속성 값으로만 인코딩한다. Android 이스케이프는 속성에 적용되지 않는다
+ */
+export function encodeAndroidHtmlBody(value: string): string {
+  const doc = parseDocument(value, { xmlMode: true, decodeEntities: false })
+  let body: string
+  try {
+    body = doc.children.map(serializeHtmlNode).join('')
+  } catch (err) {
+    throw new Error(`cannot encode html value ${JSON.stringify(value)}: ${err instanceof Error ? err.message : String(err)}`)
+  }
+  if (/(^\s|\s$)/.test(value)) {
+    body = '"' + body + '"'
+  }
+  return body
+}
+
+/** 텍스트·속성 값은 인코딩하므로, 태그·속성 이름만 확인하면 직렬화 결과가 올바른 XML 이다 */
+const XML_NAME_PATTERN = /^[A-Za-z_:][\w.:-]*$/
+
+function assertXmlName(name: string): string {
+  if (!XML_NAME_PATTERN.test(name)) {
+    throw new Error(`invalid XML name ${JSON.stringify(name)}`)
+  }
+  return name
+}
+
+function serializeHtmlNode(node: ChildNode): string {
+  if (isText(node)) {
+    return escapeXmlText(escapeAndroidApostrophes(decodeHtmlEntities(node.data)))
+  }
+  if (isTag(node)) {
+    assertXmlName(node.name)
+    const attrs = Object.entries(node.attribs)
+      .map(([name, attrValue]) => ` ${assertXmlName(name)}="${escapeXmlAttr(decodeHtmlEntities(attrValue, { isAttributeValue: true }))}"`)
+      .join('')
+    if (node.children.length === 0) {
+      return `<${node.name}${attrs}/>`
+    }
+    return `<${node.name}${attrs}>${node.children.map(serializeHtmlNode).join('')}</${node.name}>`
+  }
+  if (isCDATA(node)) {
+    return `<![CDATA[${node.children.map(child => isText(child) ? child.data : '').join('')}]]>`
+  }
+  if (isComment(node)) {
+    if (node.data.includes('--')) {
+      throw new Error('comment must not contain "--"')
+    }
+    return `<!--${node.data}-->`
+  }
+  return ''
+}
+
+/** 작은따옴표 앞에 연속된 백슬래시가 홀수 개면 이미 이스케이프된 것이다 (`\\'` 는 백슬래시 문자 뒤의 따옴표) */
+function escapeAndroidApostrophes(text: string): string {
+  return text.replace(/(\\*)'/g, (m: string, backslashes: string) => backslashes.length % 2 === 1 ? m : `${backslashes}\\'`)
 }

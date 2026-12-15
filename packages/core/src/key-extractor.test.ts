@@ -61,6 +61,44 @@ describe('KeyExtractor', () => {
       )
     })
 
+    it('ignores a null default value when ignoreNullDefaultValue is set', () => {
+      const extractor = new KeyExtractor({ ignoreNullDefaultValue: true })
+      extractor.addMessage({ filename: 'a.xml', line: 3 }, 'confirm', { idKey: { defaultValue: null, draft: false } })
+      extractor.addMessage({ filename: 'b.xml', line: 4 }, 'confirm', { idKey: { defaultValue: '확인', draft: false } })
+      extractor.addMessage({ filename: 'c.xml', line: 5 }, 'confirm', { idKey: { defaultValue: null, draft: false } })
+      const entry = extractor.keys.find(null, 'confirm')!
+      assert.deepEqual(entry.idKey, { defaultValue: '확인', draft: false })
+      assert.equal(entry.references.length, 3)
+    })
+
+    it('throws when both default values are set and differ even if ignoreNullDefaultValue is set', () => {
+      const extractor = new KeyExtractor({ ignoreNullDefaultValue: true })
+      extractor.addMessage({ filename: 'a.xml', line: 3 }, 'confirm', { idKey: { defaultValue: '확인', draft: false } })
+      extractor.addMessage({ filename: 'b.xml', line: 4 }, 'confirm', { idKey: { defaultValue: null, draft: false } })
+      assert.throws(
+        () => extractor.addMessage({ filename: 'c.xml', line: 5 }, 'confirm', { idKey: { defaultValue: '확인하기', draft: false } }),
+        /conflicting key "confirm" at c\.xml:5/,
+      )
+    })
+
+    it('throws when the draft flag differs even if the default value is null', () => {
+      const extractor = new KeyExtractor({ ignoreNullDefaultValue: true })
+      extractor.addMessage({ filename: 'a.xml', line: 3 }, 'policy', { idKey: { defaultValue: '정책', draft: true } })
+      assert.throws(
+        () => extractor.addMessage({ filename: 'b.xml', line: 4 }, 'policy', { idKey: { defaultValue: null, draft: false } }),
+        /conflicting key "policy" at b\.xml:4/,
+      )
+    })
+
+    it('throws when one default value is null without ignoreNullDefaultValue', () => {
+      const extractor = new KeyExtractor()
+      extractor.addMessage({ filename: 'a.xml', line: 3 }, 'confirm', { idKey: { defaultValue: '확인', draft: false } })
+      assert.throws(
+        () => extractor.addMessage({ filename: 'b.xml', line: 4 }, 'confirm', { idKey: { defaultValue: null, draft: false } }),
+        /conflicting key "confirm" at b\.xml:4/,
+      )
+    })
+
     it('extracts a key that is also an Object.prototype property name', () => {
       const extractor = new KeyExtractor()
       extractor.addMessage({ filename: 'a.xml', line: 3 }, 'constructor', { idKey: { defaultValue: '생성자', draft: false } })

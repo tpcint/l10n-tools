@@ -15,7 +15,8 @@
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "bin": {
-    "l10n-android-diff-keys": "dist/diff-keys-cli.js"
+    "l10n-android-diff-keys": "dist/diff-keys-cli.js",
+    "l10n-android-move-default-values": "dist/move-default-values-cli.js"
   },
   "exports": {
     ".": {

@@ -100,11 +100,70 @@ export async function syncTransToL10nStorage(
     source, tag, keyEntries, allTransData, listedKeyMap, localeSyncMap, options, isFullSync, keyMode,
   )
 
+  const baseValuesLocale = domainConfig.getBaseValuesLocale()
+  if (baseValuesLocale != null) {
+    await assertIdKeysHaveDefaultValue(apiClient, projectId, creatingKeys, keyEntries, baseValuesLocale)
+  }
+
   // 3. 서버 번역을 로컬에 반영
   updateTransEntries(keyEntries, allTransData, listedKeyMap, localeSyncMap)
 
   // 4. l10n-storage에 업로드
   await uploadToL10nStorage(apiClient, projectId, creatingKeys, updatingKeys, skipUpload)
+}
+
+// --- Default value check ---
+
+/**
+ * `base-values-locale` 도메인은 main `values/` 본문이 컴파일 결과(en)이므로, 공용 키를 생성할 때 기본 문구(ko)를 `l10n:defaultValue` 에서만 얻는다.
+ * 기본 문구 없이 생성하면 ko 가 없는 키가 되므로 업로드 전에 오류로 처리한다.
+ * 이 태그로 점유되지 않은 키는 다른 태그에 이미 있어도 생성 대상이 되므로, 후보가 있을 때만 프로젝트 전체 키를 조회해 제외한다.
+ */
+async function assertIdKeysHaveDefaultValue(
+  apiClient: L10nStorageApiClient,
+  projectId: string,
+  creatingKeys: CreateL10nKeyInput[],
+  keyEntries: KeyEntry[],
+  baseValuesLocale: string,
+): Promise<void> {
+  if (!creatingKeys.some(isIdKeyWithoutDefaultText)) {
+    return
+  }
+  const missingKeyNames = findIdKeysWithoutDefaultValue(creatingKeys, await apiClient.listAllKeysToServe(projectId))
+  if (missingKeyNames.length > 0) {
+    throw new Error(formatMissingDefaultValueError(missingKeyNames, keyEntries, baseValuesLocale))
+  }
+}
+
+function isIdKeyWithoutDefaultText(creating: CreateL10nKeyInput): boolean {
+  return creating.keyKind === 'id' && !creating.defaultText?.other
+}
+
+/**
+ * 기본 문구 없이 생성하려는 공용 키 중 프로젝트에 아직 없는 키
+ * @internal exported for testing
+ */
+export function findIdKeysWithoutDefaultValue(creatingKeys: CreateL10nKeyInput[], allKeys: L10nKeyToServe[]): string[] {
+  const existingIdKeyNames = new Set(allKeys.filter(key => listedKeyKind(key) === 'id').map(key => key.keyName))
+  return creatingKeys
+    .filter(creating => isIdKeyWithoutDefaultText(creating) && !existingIdKeyNames.has(creating.keyName))
+    .map(creating => creating.keyName)
+}
+
+/** @internal exported for testing */
+export function formatMissingDefaultValueError(keyNames: string[], keyEntries: KeyEntry[], baseValuesLocale: string): string {
+  const lines = keyNames.map(keyName => {
+    const refs = keyEntries
+      .filter(ke => ke.idKey != null && ke.key === keyName)
+      .flatMap(ke => ke.references)
+      .map(ref => ref.loc != null ? `${ref.file}:${ref.loc}` : ref.file)
+    return `  ${keyName}${refs.length > 0 ? ` at ${refs.join(', ')}` : ''}`
+  })
+  return [
+    `cannot create id keys without l10n:defaultValue (the body of values/strings.xml is compiled from ${baseValuesLocale}):`,
+    ...lines,
+    'add l10n:defaultValue with the base text, or set l10n:key to the previous resource name if the resource was renamed',
+  ].join('\n')
 }
 
 // --- Key identity ---

@@ -347,6 +347,73 @@ describe('syncTransToL10nStorage key mode', () => {
 
     assert.deepEqual(warnings, [])
   })
+
+  describe('base-values-locale', () => {
+    function baseValuesDomain(): DomainConfig {
+      return new DomainConfig({ 'type': 'android', 'tag': 'android', 'locales': ['en'], 'base-values-locale': 'en', 'outputs': [] })
+    }
+
+    function withReference(entry: KeyEntry, file: string, loc: string): KeyEntry {
+      return { ...entry, references: [{ file, loc }] }
+    }
+
+    it('fails without uploading when an id key to create has no default value', async () => {
+      serveTag('id', [])
+      routes[`GET /api/l10n/projects/${PROJECT}/keys-to-serve`] = () => Response.json({ keys: [], nextCursor: null })
+
+      await assert.rejects(
+        syncTransToL10nStorage(buildConfig(), baseValuesDomain(), 'android', [
+          withReference(idEntry('publish_button', { defaultValue: null }), 'app/src/main/res/values/strings.xml', '120'),
+          idEntry('confirm', { defaultValue: '확인' }),
+        ], {}, false, { keyMode: 'id' }),
+        (err: Error) => err.message === [
+          'cannot create id keys without l10n:defaultValue (the body of values/strings.xml is compiled from en):',
+          '  publish_button at app/src/main/res/values/strings.xml:120',
+          'add l10n:defaultValue with the base text, or set l10n:key to the previous resource name if the resource was renamed',
+        ].join('\n'),
+      )
+      assert.equal(requests.some(r => r.method === 'POST'), false)
+    })
+
+    it('fails even when upload is skipped', async () => {
+      serveTag('id', [])
+      routes[`GET /api/l10n/projects/${PROJECT}/keys-to-serve`] = () => Response.json({ keys: [], nextCursor: null })
+
+      await assert.rejects(
+        syncTransToL10nStorage(buildConfig(), baseValuesDomain(), 'android', [idEntry('policy', { defaultValue: null, draft: true })], {}, true, { keyMode: 'id' }),
+        /cannot create id keys without l10n:defaultValue/,
+      )
+    })
+
+    it('creates an id key without a default value when it exists under another tag', async () => {
+      serveTag('id', [])
+      routes[`GET /api/l10n/projects/${PROJECT}/keys-to-serve`] = () => Response.json({
+        keys: [serverKey('confirm', { keyKind: 'id', tags: [{ tag: 'ios', source: 'main' }] })],
+        nextCursor: null,
+      })
+
+      await syncTransToL10nStorage(buildConfig(), baseValuesDomain(), 'android', [idEntry('confirm', { defaultValue: null })], {}, false, { keyMode: 'id' })
+
+      const create = requests.find(r => r.method === 'POST')
+      assert.deepEqual((create!.body as { keys: CreateL10nKeyInput[] }).keys.map(k => k.keyName), ['confirm'])
+    })
+
+    it('does not list all keys when every id key to create has a default value', async () => {
+      serveTag('id', [])
+
+      await syncTransToL10nStorage(buildConfig(), baseValuesDomain(), 'android', [idEntry('confirm', { defaultValue: '확인' })], {}, false, { keyMode: 'id' })
+
+      assert.equal(requests.some(r => r.path === `/api/l10n/projects/${PROJECT}/keys-to-serve`), false)
+    })
+
+    it('does not check default values without base-values-locale', async () => {
+      serveTag('id', [])
+
+      await syncTransToL10nStorage(buildConfig(), buildDomain(), 'android', [idEntry('confirm', { defaultValue: null })], {}, false, { keyMode: 'id' })
+
+      assert.ok(requests.some(r => r.method === 'POST'))
+    })
+  })
 })
 
 describe('classifyIdKeys', () => {

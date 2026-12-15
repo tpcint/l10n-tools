@@ -10,12 +10,19 @@ import {
   type KeyMode,
   writeKeyEntries,
 } from 'l10n-tools-core'
-import { getElementContent, getElementContentIndex } from './element-utils.js'
+import {
+  assertNoStyledText,
+  getAndroidXmlStringContent,
+  getDefaultValueAttr,
+  getElementContentIndex,
+  L10N_ATTR_PREFIX,
+} from './element-utils.js'
 import { parseDocument } from 'htmlparser2'
 import { findOne } from 'domutils'
 import { type Element, isTag } from 'domhandler'
-import { containsAndroidXmlSpecialChars, decodeAndroidStrings } from './android-xml-utils.js'
-import { decode as decodeHtmlEntities } from 'he'
+import { assertBaseValuesKeyMode } from './base-values.js'
+
+export { L10N_ATTR_PREFIX } from './element-utils.js'
 
 /**
  * Extracts module name from module path for use in context.
@@ -38,23 +45,24 @@ export function isDefaultModule(module: string, defaultModule: string | undefine
 /** 공용 키에 쓸 수 있는 문자. 모든 플랫폼의 키 형식에서 변환 없이 쓸 수 있는 문자로 제한한다 */
 export const ID_KEY_PATTERN = /^[A-Za-z][A-Za-z0-9_]*$/
 
-/** `l10n:` 속성의 접두사. 네임스페이스 URI 가 아니라 접두사로 판별한다 */
-export const L10N_ATTR_PREFIX = 'l10n:'
-
 export interface AndroidExtractOptions {
   /** 생략하면 `source` 로 동작한다 */
   keyMode?: KeyMode,
   /**
-   * 공용 키 모드에서 `l10n:defaultValue` 가 없을 때 본문을 기본 문구로 읽는다. 생략하면 true.
-   * 본문이 en 번역 출력으로 바뀐 뒤에는 false 로 지정해 본문을 기본 문구로 쓰지 않는다.
+   * main `values/` 본문이 컴파일 결과인지(도메인에 `base-values-locale` 이 설정됐는지). true 이면 기본 문구를 `l10n:defaultValue` 에서만 읽고,
+   * html 이 아닌 리소스의 문구 안 자식 요소를 오류로 처리한다. false 이면 `l10n:defaultValue` 가 없을 때 본문을 기본 문구로 읽는다.
    */
-  bodyAsDefaultValue?: boolean,
+  bodyIsCompiled?: boolean,
 }
 
 export async function extractAndroidKeys(domainName: string, config: DomainConfig, keysPath: string, options?: ExtractOptions) {
   const modules = config.getModules()
-  const extractor = new KeyExtractor()
-  const androidOptions: AndroidExtractOptions = { keyMode: options?.keyMode }
+  const baseValuesLocale = config.getBaseValuesLocale()
+  if (baseValuesLocale != null) {
+    assertBaseValuesKeyMode(options?.keyMode)
+  }
+  const extractor = createAndroidKeyExtractor(baseValuesLocale != null)
+  const androidOptions: AndroidExtractOptions = { keyMode: options?.keyMode, bodyIsCompiled: baseValuesLocale != null }
 
   const defaultModule = config.getDefaultModule()
   if (defaultModule != null && modules.length === 0) {
@@ -91,6 +99,13 @@ export async function extractAndroidKeys(domainName: string, config: DomainConfi
   await writeKeyEntries(keysPath, extractor.keys.toEntries())
 }
 
+/**
+ * 본문이 컴파일 결과이면(`base-values-locale`) 등록된 키의 `l10n:defaultValue` 를 삭제할 수 있으므로, 같은 키의 기본 문구 비교에서 `null` 을 제외한다.
+ */
+export function createAndroidKeyExtractor(bodyIsCompiled: boolean): KeyExtractor {
+  return new KeyExtractor({ ignoreNullDefaultValue: bodyIsCompiled })
+}
+
 export function extractAndroidStringsXml(
   extractor: KeyExtractor,
   filename: string,
@@ -106,7 +121,7 @@ export function extractAndroidStringsXml(
     return
   }
   const useIdKey = options?.keyMode === 'id'
-  const bodyAsDefaultValue = options?.bodyAsDefaultValue ?? true
+  const bodyAsDefaultValue = !options?.bodyIsCompiled
   // Default module omits prefix in context for backward compatibility
   const usePrefix = module != null && !isDefaultModule(module, defaultModule)
   const moduleName = module && usePrefix ? getModuleName(module) : undefined
@@ -121,6 +136,9 @@ export function extractAndroidStringsXml(
     if (elem.name == 'string') {
       const name = elem.attribs['name']
       const line = getLineTo(src, getElementContentIndex(elem), startLine)
+      if (!bodyAsDefaultValue) {
+        assertNoStyledText(elem, `${filename}:${line}`)
+      }
       if (useIdKey) {
         const key = getIdKey(elem, filename, line)
         const idKey = getIdKeyAttributes(elem, bodyAsDefaultValue ? () => getAndroidXmlStringContent(src, elem) : null, filename, line)
@@ -141,6 +159,9 @@ export function extractAndroidStringsXml(
         continue
       }
       const pluralItemElem = itemElem
+      if (!bodyAsDefaultValue) {
+        assertNoStyledText(elem, `${filename}:${line}`)
+      }
       if (useIdKey) {
         const key = getIdKey(elem, filename, line)
         const idKey = getIdKeyAttributes(elem, bodyAsDefaultValue ? () => getAndroidXmlStringContent(src, pluralItemElem) : null, filename, line)
@@ -169,8 +190,8 @@ function getIdKey(elem: Element, filename: string, line: number): string {
 }
 
 /**
- * `l10n:defaultValue` 는 XML 속성으로 디코딩한 값이 본문에서 추출하는 값과 같은 표현이어야 한다.
- * `format="html"` 리소스는 본문을 마크업 그대로 추출하므로, 본문의 `&amp;` 는 속성에 `&amp;amp;` 로 적는다.
+ * `l10n:defaultValue` 는 본문과 같은 표기로 적는다. html 이 아닌 리소스는 Android 이스케이프(`\n`·`\'`)를 해석하고,
+ * `format="html"` 리소스는 본문을 마크업 그대로 추출하므로 본문의 `&amp;` 는 속성에 `&amp;amp;` 로 적는다.
  * @param readBody 본문을 기본 문구로 읽는 함수. 본문 디코딩은 실패할 수 있으므로 `l10n:defaultValue` 가 없을 때만 호출한다
  */
 function getIdKeyAttributes(elem: Element, readBody: (() => string) | null, filename: string, line: number): IdKeyAttributes {
@@ -178,25 +199,14 @@ function getIdKeyAttributes(elem: Element, readBody: (() => string) | null, file
   if (draft != null && draft !== 'true' && draft !== 'false') {
     throw new Error(`invalid ${L10N_ATTR_PREFIX}draft value ${JSON.stringify(draft)} at ${filename}:${line}: must be "true" or "false"`)
   }
-  return {
-    defaultValue: elem.attribs[`${L10N_ATTR_PREFIX}defaultValue`] ?? readBody?.() ?? null,
-    draft: draft === 'true',
+  let defaultValueAttr: string | null
+  try {
+    defaultValueAttr = getDefaultValueAttr(elem)
+  } catch (err) {
+    throw new Error(`invalid ${L10N_ATTR_PREFIX}defaultValue at ${filename}:${line}: ${err instanceof Error ? err.message : String(err)}`)
   }
-}
-
-function getAndroidXmlStringContent(src: string, elem: Element) {
-  if (elem.attribs['format'] == 'html') {
-    return getElementContent(src, elem).trim()
-  } else {
-    let content = getElementContent(src, elem).trim()
-    if (content.startsWith('<![CDATA[')) {
-      content = content.substring(9, content.length - 3)
-    } else {
-      content = decodeAndroidStrings(content)
-      if (containsAndroidXmlSpecialChars(content)) {
-        content = decodeHtmlEntities(content)
-      }
-    }
-    return content
+  return {
+    defaultValue: defaultValueAttr ?? readBody?.() ?? null,
+    draft: draft === 'true',
   }
 }

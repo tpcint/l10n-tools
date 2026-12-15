@@ -6,11 +6,21 @@ import { type IdKeyAttributes, isSameIdKeyAttributes, type KeyEntry } from './en
  * Base key extractor class providing core functionality for extracting translation keys.
  * Platform-specific extractors should extend this class or use it directly.
  */
+export interface KeyExtractorOptions {
+  /**
+   * 같은 공용 키 항목의 기본 문구를 비교할 때 `null` 인 쪽을 비교에서 제외하고, 둘 다 값이 있고 다를 때만 오류로 처리한다.
+   * keys 파일에는 값이 있는 쪽을 기록한다. 등록된 키의 기본 문구를 코드에서 삭제할 수 있는 경우(android `base-values-locale`)에 쓴다.
+   */
+  ignoreNullDefaultValue?: boolean,
+}
+
 export class KeyExtractor {
   public readonly keys: EntryCollection<KeyEntry>
+  private readonly ignoreNullDefaultValue: boolean
 
-  constructor() {
+  constructor(options?: KeyExtractorOptions) {
     this.keys = new EntryCollection()
+    this.ignoreNullDefaultValue = options?.ignoreNullDefaultValue ?? false
   }
 
   /**
@@ -40,13 +50,13 @@ export class KeyExtractor {
         + `${isPlural ? 'plural' : 'non-plural'} differs from ${keyEntry.isPlural ? 'plural' : 'non-plural'} `
         + `at ${keyEntry.references.map(ref => formatLocation(ref.file, ref.loc)).join(', ')}`)
     }
-    if (keyEntry != null && !isSameIdKeyAttributes(keyEntry.idKey, idKey)) {
+    if (keyEntry != null && !this.isCompatibleIdKey(keyEntry.idKey, idKey)) {
       throw new Error(`conflicting key "${key}" at ${formatLocation(filename, line)}: `
         + `${describeIdKey(idKey)} differs from ${describeIdKey(keyEntry.idKey)} `
         + `at ${keyEntry.references.map(ref => formatLocation(ref.file, ref.loc)).join(', ')}`)
     }
     const builder = keyEntry ? KeyEntryBuilder.fromKeyEntry(keyEntry) : new KeyEntryBuilder(context, key, isPlural)
-    if (keyEntry == null && idKey != null) {
+    if (idKey != null && (keyEntry == null || (keyEntry.idKey?.defaultValue == null && idKey.defaultValue != null))) {
       builder.setIdKey(idKey)
     }
 
@@ -56,6 +66,13 @@ export class KeyExtractor {
     }
 
     this.keys.set(builder.toKeyEntry())
+  }
+
+  private isCompatibleIdKey(a: IdKeyAttributes | undefined, b: IdKeyAttributes | undefined): boolean {
+    if (!this.ignoreNullDefaultValue || a == null || b == null || (a.defaultValue != null && b.defaultValue != null)) {
+      return isSameIdKeyAttributes(a, b)
+    }
+    return a.draft === b.draft
   }
 }
 

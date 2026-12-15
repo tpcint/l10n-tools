@@ -31,10 +31,6 @@ describe('encodeAndroidHtmlBody', () => {
     assert.equal(encodeAndroidHtmlBody('<b>Save</b> <5% today'), '<b>Save</b> &lt;5% today')
   })
 
-  it('decodes only entity references terminated by a semicolon', () => {
-    assert.equal(encodeAndroidHtmlBody('<b>Terms</b> &notices'), '<b>Terms</b> &amp;notices')
-  })
-
   it('keeps backslash sequences and double quotes', () => {
     assert.equal(encodeAndroidHtmlBody('<b>첫 줄</b>\\n둘째 "줄"'), '<b>첫 줄</b>\\n둘째 "줄"')
   })

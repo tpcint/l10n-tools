@@ -237,7 +237,7 @@ function serializeHtmlNode(node: ChildNode): string {
     return `<${node.name}${attrs}>${node.children.map(serializeHtmlNode).join('')}</${node.name}>`
   }
   if (isCDATA(node)) {
-    return `<![CDATA[${node.children.map(child => isText(child) ? child.data : '').join('')}]]>`
+    return `<![CDATA[${escapeAndroidApostrophes(node.children.map(child => isText(child) ? child.data : '').join(''))}]]>`
   }
   if (isComment(node)) {
     if (node.data.includes('--')) {

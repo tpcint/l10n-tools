@@ -30,6 +30,7 @@ describe('encodeAndroidHtmlBody', () => {
   it('keeps a less-than sign that does not start a tag', () => {
     assert.equal(encodeAndroidHtmlBody('<b>Save</b> <5% today'), '<b>Save</b> &lt;5% today')
     assert.equal(encodeAndroidHtmlBody('<b><![CDATA[a < 5]]></b>'), '<b><![CDATA[a < 5]]></b>')
+    assert.equal(encodeAndroidHtmlBody('<b><![CDATA[Don\'t]]></b>'), '<b><![CDATA[Don\\\'t]]></b>')
   })
 
   it('keeps backslash sequences and double quotes', () => {

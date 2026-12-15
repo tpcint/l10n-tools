@@ -197,8 +197,9 @@ export function encodeAndroidTextBody(value: string): string {
  * - 속성 값: XML 속성 값으로만 인코딩한다. Android 이스케이프는 속성에 적용되지 않는다
  */
 export function encodeAndroidHtmlBody(value: string): string {
-  // 태그를 시작하지 않는 `<`(`<5%`)는 파서가 텍스트에서 삭제하므로 미리 엔티티로 바꾼다
-  const doc = parseDocument(value.replace(/<(?![A-Za-z_/!?])/g, '&lt;'), { xmlMode: true, decodeEntities: false })
+  // 태그를 시작하지 않는 `<`(`<5%`)는 파서가 텍스트에서 삭제하므로 미리 엔티티로 바꾼다. CDATA 구간은 그대로 둔다
+  const escaped = value.replace(/<!\[CDATA\[[\s\S]*?\]\]>|<(?![A-Za-z_/!?])/g, m => m === '<' ? '&lt;' : m)
+  const doc = parseDocument(escaped, { xmlMode: true, decodeEntities: false })
   let body: string
   try {
     body = doc.children.map(serializeHtmlNode).join('')

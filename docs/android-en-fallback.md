@@ -94,7 +94,7 @@ rc 와 파일 상태가 다른 경우의 결과
   - 빈 요소 `<string name="x"/>` 는 `<string name="x">값</string>` 으로 바꾼다
 - 본문 인코딩
   - `format="html"` 리소스: 값을 htmlparser2 로 파싱해 태그는 원문 그대로 출력하고 텍스트 노드에만 Android 이스케이프를 적용한다. 텍스트의 엔티티는 그대로 두고, 엔티티 참조로 시작하지 않는 `&` 는 `&amp;` 로 이스케이프한다 (`R&D` → `R&amp;D`). 작은따옴표는 앞에 백슬래시가 없을 때만 `\'` 로 이스케이프한다 — html 리소스의 본문 추출값과 `l10n:defaultValue` 는 Android 이스케이프를 해석하지 않아 `\'` 를 포함할 수 있고, 번역 저장소의 번역은 이스케이프 없이 저장돼 있어(likey-android `values-xx` 의 html 리소스는 `Don\'t` 처럼 한 번만 이스케이프돼 출력된다) 두 표현을 함께 처리해야 한다. 마크업 여부를 `format` 속성으로만 판정하므로 컴파일을 반복해도 판정이 바뀌지 않는다. 값 전체에 `encodeAndroidStrings(value, true)` 를 적용하면 `<font color='red'>` 의 작은따옴표까지 `\'` 로 바뀌어 XML 을 파싱할 수 없다. 지금 `values-xx` 출력도 같은 방식이라 이 문제가 있으므로, 같은 인코딩 함수로 함께 수정한다 (likey-android 의 html 리소스는 큰따옴표만 써서 지금은 발생하지 않는다)
-  - html 이 아닌 리소스의 자식 요소(`<b>`·`<xliff:g>` 등)는 지원하지 않는다. 본문에 자식 요소가 있는지로 판정하면 컴파일한 본문(en)에 태그가 없을 때 다음 컴파일에서 판정이 바뀌고, 지금 `values-xx` 출력도 이런 값을 CDATA 로 감싸 태그를 문자 그대로 표시한다. 변환 명령과, `base-values-locale` 설정 뒤의 추출기가 이런 리소스를 오류로 처리하므로(새로 추가한 리소스도 모든 명령의 추출에서 실패한다), 스타일이 필요한 문구는 `format="html"` 로 바꾼다 (likey-android 0건)
+  - html 이 아닌 리소스의 문구 안 자식 요소(`<b>`·`<xliff:g>` 등)는 지원하지 않는다. 대상은 `<string>` 의 본문과 `<plurals>` 각 `<item>` 의 본문이고, `<plurals>` 의 구조 요소인 `<item>` 은 해당하지 않는다. 본문에 자식 요소가 있는지로 판정하면 컴파일한 본문(en)에 태그가 없을 때 다음 컴파일에서 판정이 바뀌고, 지금 `values-xx` 출력도 이런 값을 CDATA 로 감싸 태그를 문자 그대로 표시한다. 변환 명령과, `base-values-locale` 설정 뒤의 추출기가 이런 리소스를 오류로 처리하므로(새로 추가한 리소스도 모든 명령의 추출에서 실패한다), 스타일이 필요한 문구는 `format="html"` 로 바꾼다 (likey-android 0건)
   - 기존 본문이 CDATA: CDATA 를 유지한다
   - 그 외: `encodeAndroidStrings(value, false)` 뒤 `&`·`<`·`>` 를 엔티티로 이스케이프한다. 백슬래시는 지금 `encodeAndroidStrings`·`decodeAndroidStrings` 가 모두 처리하지 않고 `values-xx` 출력도 같으므로 1-2 범위에서 제외한다 (likey-android 의 모든 `strings.xml` 에 백슬래시 문자열 0건). `values-xx` 처럼 특수문자가 있다고 CDATA 로 바꾸지 않는다 — `values-xx` 는 main 본문이 CDATA 인지로 CDATA 여부를 정하므로(`createValueNode` 의 `children.some(isCDataNode)`), main 본문을 CDATA 로 바꾸면 `values-xx` 출력도 바뀐다
 - `values-en/` 은 지금처럼 출력한다. main `values/` 와 내용이 같아지지만, 제거는 1-2 범위에서 제외한다
@@ -134,7 +134,7 @@ rc 와 파일 상태가 다른 경우의 결과
   | `<string>` | 본문 추출값(`getAndroidXmlStringContent`)을 §3 규칙으로 인코딩해 시작 태그의 마지막 속성 뒤에 추가한다 |
   | `format="html"` | 마크업을 엔티티로 이스케이프한다. 본문의 `&amp;` 는 `&amp;amp;` 가 된다 |
   | CDATA | 추출값을 인코딩한다. 표현할 수 없으면 오류 (§3) |
-  | html 이 아닌 리소스의 자식 요소(`<b>`·`<xliff:g>` 등) | 오류. `format="html"` 로 바꾼 뒤 다시 실행한다 (§4) |
+  | html 이 아닌 리소스의 문구 안 자식 요소(`<b>`·`<xliff:g>` 등, `<plurals>` 의 `<item>` 은 제외) | 오류. `format="html"` 로 바꾼 뒤 다시 실행한다 (§4) |
   | `<plurals>` | `quantity="other"` item(없으면 첫 item)의 추출값을 `<plurals>` 의 `l10n:defaultValue` 로 추가한다. item 별 기본 문구는 두지 않는다 — ko 의 복수형은 `other` 하나이고 syncer 도 `defaultText: { other }` 하나로 등록한다 (#484 확정) |
   | 본문이 비어 있음 | 건너뛰고 그 리소스를 로그에 기록한다 |
 

@@ -25,7 +25,7 @@
 5. 심볼릭 링크는 48개(24 모듈 × 빌드 소스셋 2개)이고 모두 커밋돼 있다. `LocalizationConventionPlugin` 은 링크가 없으면 빌드할 때 다시 생성한다
 6. `KeyExtractor.addMessage` 는 같은 공용 키 항목의 `defaultValue`·`draft` 가 다르면 오류를 발생시킨다. `null` 과 값이 있는 경우도 다르다고 판정한다
 7. syncer(`buildCreatingKey`)는 공용 키를 생성할 때 `defaultValue` 를 `defaultText: { other }` 로 등록하고, 없으면 `defaultText` 없이 생성한다. 이미 있는 키에는 `defaultValue` 를 쓰지 않는다
-8. 번역 반영 버튼(workflow-storage `apply-pr-l10n`)은 `l10n sync --source PR-N`(병합 모드 컴파일) 뒤 `git add :/` 로 커밋한다. 따라서 병합 모드에서도 main `values/` 본문을 갱신해야 PR 에 en 본문이 반영된다
+8. 「번역 반영」 버튼(workflow-storage `apply-pr-l10n`)은 `l10n sync --source PR-N`(병합 모드 컴파일) 뒤 `git add :/` 로 커밋한다. 따라서 병합 모드에서도 main `values/` 본문을 갱신해야 PR 에 en 본문이 커밋된다
 9. rc 스키마는 `z.strictObject` 다. 새 설정을 모르는 이전 버전 l10n-tools 는 rc 검증에서 실패하므로, 1-2 를 적용한 리포를 이전 버전으로 실행해 en 본문을 ko 로 등록하는 경우는 생기지 않는다
 
 ## 2. 활성화 방법과 판정 위치
@@ -96,25 +96,25 @@ rc 와 파일 상태가 다른 경우의 결과
   - `format="html"` 리소스: 값을 htmlparser2 로 파싱해 태그 구조는 유지하고, 텍스트 노드와 태그 속성 값은 디코딩한 문자열을 다시 인코딩한다
     - 텍스트 노드: 엔티티를 디코딩한 뒤 `&`·`<`·`>` 를 XML 엔티티로 인코딩한다. html 값은 출처(번역 저장소의 번역·`l10n:defaultValue`)와 관계없이 Android 표기로 간주한다 — 백슬래시 시퀀스(`\n`·`\'` 등)는 그대로 두고, 이스케이프되지 않은 작은따옴표만 `\'` 로 이스케이프한다. 작은따옴표 앞에 연속된 백슬래시가 홀수 개일 때만 이스케이프된 것으로 간주한다 (`\\'` 는 백슬래시 문자 뒤의 이스케이프되지 않은 따옴표다). 큰따옴표는 위치와 관계없이 Android 의 공백 보존 표기로 간주해 그대로 출력하고, 문자로 표시할 큰따옴표는 값에 `\"` 로 적는다. 값의 앞뒤에 공백이 있으면 `encodeAndroidStrings` 처럼 값 전체를 큰따옴표로 감싼다. 지금 `values-xx` 출력(`encodeAndroidStrings(value, true)`)도 번역의 백슬래시를 그대로 출력하는 같은 가정이고, html 리소스의 본문은 원문 키 방식에서 해석 없이 원문으로 등록됐으므로 번역에도 `\n` 이 포함될 수 있다. 번역은 작은따옴표를 이스케이프 없이 저장하는 경우가 있다(likey-android `values-xx` 의 html 리소스는 `Don\'t` 처럼 한 번만 이스케이프돼 출력된다). 문자 그대로의 백슬래시는 번역에도 `\\` 로 적는다
     - 태그 속성 값: 엔티티를 디코딩한 뒤 XML 속성 값으로 인코딩한다 (`?a=1&b=2` → `?a=1&amp;b=2`). Android 이스케이프는 적용하지 않는다
-    - 디코딩한 뒤 다시 인코딩하므로 `&nbsp;`·`&apos;`·`R&D`·`점수 < 5` 같은 입력도 같은 규칙으로 처리된다
+    - 디코딩한 뒤 다시 인코딩하므로 `&nbsp;`·`&apos;`·`R&D`·`점수 < 5` 같은 입력도 같은 규칙으로 인코딩된다
     - 출력한 본문은 XML 로 파싱해 확인하고, 파싱할 수 없으면 그 리소스를 오류 로그에 기록하고 컴파일이 실패한다 (번역 반영 워크플로가 「컴파일 오류」로 표시한다)
     - 마크업 여부를 `format` 속성으로만 판정하므로 컴파일을 반복해도 판정이 바뀌지 않는다
     - 지금 `values-xx` 출력은 값 전체에 `encodeAndroidStrings(value, true)` 를 적용해 `<font color='red'>` 의 작은따옴표까지 `\'` 로 바뀌므로, 같은 인코딩 함수로 함께 수정한다 (likey-android 의 html 리소스는 큰따옴표 속성만 써서 지금은 발생하지 않는다)
   - html 이 아닌 리소스의 문구 안 자식 요소(`<b>`·`<xliff:g>` 등)는 지원하지 않는다. 대상은 `<string>` 의 본문과 `<plurals>` 각 `<item>` 의 본문이고, `<plurals>` 의 구조 요소인 `<item>` 은 해당하지 않는다. 본문에 자식 요소가 있는지로 판정하면 컴파일한 본문(en)에 태그가 없을 때 다음 컴파일에서 판정이 바뀌고, 지금 `values-xx` 출력도 이런 값을 CDATA 로 감싸 태그를 문자 그대로 표시한다. 변환 명령과, `base-values-locale` 설정 뒤의 추출기·컴파일러가 이런 리소스를 오류로 처리하므로(새로 추가한 리소스도 추출에서 실패하고, 추출을 실행하지 않는 `_compile --source` 는 컴파일러가 main 본문을 읽을 때 실패한다), 스타일이 필요한 문구는 `format="html"` 로 바꾼다 (likey-android 0건)
   - 기존 본문이 CDATA: CDATA 를 유지한다
-  - 그 외: `encodeAndroidStrings(value, false)` 뒤 `&`·`<`·`>` 를 엔티티로 이스케이프한다. 백슬래시는 지금 `encodeAndroidStrings`·`decodeAndroidStrings` 가 모두 처리하지 않고 `values-xx` 출력도 같으므로 1-2 범위에서 제외한다. `decodeAndroidStrings` 를 바꾸면 원문 키 도메인의 추출 키도 바뀌기 때문이다 (likey-android 의 모든 `strings.xml` 에 백슬래시 문자열 0건). `values-xx` 처럼 특수문자가 있다고 CDATA 로 바꾸지 않는다 — `values-xx` 는 main 본문이 CDATA 인지로 CDATA 여부를 정하므로(`createValueNode` 의 `children.some(isCDataNode)`), main 본문을 CDATA 로 바꾸면 `values-xx` 출력도 바뀐다
+  - 그 외: `encodeAndroidStrings(value, false)` 뒤 `&`·`<`·`>` 를 엔티티로 이스케이프한다. 백슬래시는 지금 `encodeAndroidStrings` 가 이스케이프하지 않고 `decodeAndroidStrings` 가 해석하지 않으며 `values-xx` 출력도 같으므로 1-2 범위에서 제외한다. `decodeAndroidStrings` 를 바꾸면 원문 키 도메인의 추출 키도 바뀌기 때문이다 (likey-android 의 모든 `strings.xml` 에 백슬래시 문자열 0건). `values-xx` 처럼 특수문자가 있다고 CDATA 로 바꾸지 않는다 — `values-xx` 는 main 본문이 CDATA 인지로 CDATA 여부를 정하므로(`createValueNode` 의 `children.some(isCDataNode)`), main 본문을 CDATA 로 바꾸면 `values-xx` 출력도 바뀐다
 - `values-en/` 은 지금처럼 출력한다. main `values/` 와 내용이 같아지지만, 제거는 1-2 범위에서 제외한다
 
 ## 5. 같은 공용 키의 속성 비교
 
 - 문제: 1-2 뒤에는 등록된 키의 `l10n:defaultValue` 를 삭제할 수 있고, 다른 모듈에서 `l10n:key` 로 키를 재사용한다. 한 리소스에만 `l10n:defaultValue` 가 있으면 지금 규칙(§1-6)으로는 추출이 실패한다
-- 결정안: `base-values-locale` 설정 시 `defaultValue` 가 `null` 인 항목은 비교에서 제외하고, 둘 다 값이 있고 다를 때만 오류로 처리한다. 기록되는 값은 값이 있는 쪽이다 (지금은 먼저 추가된 항목의 값을 기록한다). `draft`·복수형 여부 비교는 지금과 같다
+- 결정안: `base-values-locale` 설정 시 `defaultValue` 가 `null` 인 항목은 비교에서 제외하고, 둘 다 값이 있고 다를 때만 오류로 처리한다. keys 파일에 포함되는 값은 값이 있는 쪽이다 (지금은 먼저 추가된 항목의 값을 사용한다). `draft`·복수형 여부 비교는 지금과 같다
 
 ## 6. syncer: `l10n:defaultValue` 필수 검사
 
 - 위치: syncer-l10n-storage `buildKeyChanges` 에서 공용 키를 생성 대상으로 판정한 지점. 생성 대상 전체를 확인해 한 번에 오류를 발생시킨다
 - 조건: 도메인에 `base-values-locale` 이 설정돼 있고 생성할 공용 키의 `defaultValue` 가 없다. `l10n:draft="true"` 키도 해당한다
-- 다른 태그의 기존 키: syncer 는 이 태그로 점유된 키만 조회(`listKeysToServeByTag`)하므로, 다른 플랫폼 태그에만 있는 공용 키를 재사용해도 생성 대상으로 판정하고 서버가 태그를 추가한다. 이 키를 신규 키로 오판하지 않도록, 후보가 있을 때만 프로젝트 전체 키(`listAllKeysToServe`)를 조회해 이미 있는 공용 키는 검사에서 제외한다. 어느 태그에서도 점유되지 않은 키는 이 조회에 포함되지 않아 신규 키로 판정된다 — `l10n:defaultValue` 를 추가하면 해결되고, 서버의 기존 번역은 바뀌지 않는다. 태그를 추가한 sync 에서는 그 키의 번역이 이 태그의 조회 결과에 아직 없어 캐시에 반영되지 않고, 다음 sync 에서 반영된다. `values-xx/` 도 같은 지금 동작이고 develop 머지마다 전체 동기화가 실행되므로 1-2 범위에서 제외한다
+- 다른 태그의 기존 키: syncer 는 이 태그로 점유된 키만 조회(`listKeysToServeByTag`)하므로, 다른 플랫폼 태그에만 있는 공용 키를 재사용해도 생성 대상으로 판정하고 서버가 태그를 추가한다. 이 키를 신규 키로 오판하지 않도록, 후보가 있을 때만 프로젝트 전체 키(`listAllKeysToServe`)를 조회해 이미 있는 공용 키는 검사에서 제외한다. 어느 태그에서도 점유되지 않은 키는 이 조회에 포함되지 않아 신규 키로 판정된다 — `l10n:defaultValue` 를 추가하면 해결되고, 서버의 기존 번역은 바뀌지 않는다. 태그를 추가한 sync 에서는 그 키의 번역이 이 태그의 조회 결과에 아직 없어 캐시에 저장되지 않고, 다음 sync 에서 저장된다. `values-xx/` 도 같은 지금 동작이고 develop 머지마다 전체 동기화가 실행되므로 1-2 범위에서 제외한다
 - 적용 명령: syncer 를 실행하는 `sync`·`upload`·`download`. `-n` 도 포함한다. `check` 는 `--force-sync` 를 지정했거나 번역 캐시가 없을 때만 syncer 를 실행하므로 그때만 해당한다
   - PR 의 L10n 체크는 `pr-l10n.yml` 이 `check --source` 앞에 실행하는 `sync --source` 단계에서 머지 전에 실패한다
   - `download` 도 실패로 처리한다. 잘못된 키 이름이 모든 명령의 추출에서 실패하는 것과 같은 파일 오류이기 때문이다
@@ -131,9 +131,9 @@ rc 와 파일 상태가 다른 경우의 결과
 
 - 이름·형태: `l10n-android-move-default-values [-r rcfile] [-d domains] [--dry-run]`. plugin-android 의 bin 으로 둔다 (`l10n-android-diff-keys` 와 같은 방식). 대상 파일은 rc 의 `modules`(없으면 `res-dir`)로 정하며 추출기와 같다
 - 실행 조건: 도메인에 `base-values-locale` 이 설정돼 있으면 실행을 거부한다. 설정 뒤에는 등록된 키의 본문이 en 일 수 있어 en 을 기본 문구로 이동하게 된다. 따라서 순서는 변환 → rc 설정이다
-- 리소스별 처리
+- 리소스별 동작
 
-  | 리소스 | 처리 |
+  | 리소스 | 동작 |
   |---|---|
   | `translatable="false"` | 건너뛴다 |
   | `l10n:defaultValue` 가 이미 있음 | 수정하지 않는다. 본문 추출값과 다르면 그 리소스를 로그에 기록한다 |
@@ -193,7 +193,7 @@ likey-android README 「번역 키와 `l10n:` 속성」 절에서 바꿀 내용
 5. 기기 확인: 지원하지 않는 언어(예: 독일어) 기기에서 en, ko 기기에서 ko 가 표시된다
 6. 머지 뒤
    - 첫 전체 동기화의 산출물 커밋에 변경이 없는지 확인한다
-   - 열린 PR 작성자에게 안내한다: develop 을 반영한 뒤 새 리소스에 `l10n:defaultValue` 를 추가한다(L10n 체크 오류 메시지가 대상 리소스를 표시한다). `strings.xml` 충돌은 develop 쪽 본문을 쓰고 자기 리소스만 다시 추가한다
+   - 열린 PR 작성자에게 안내한다: develop 을 머지한 뒤 새 리소스에 `l10n:defaultValue` 를 추가한다(L10n 체크 오류 메시지가 대상 리소스를 표시한다). `strings.xml` 충돌은 develop 쪽 본문을 쓰고 자기 리소스만 다시 추가한다
 
 ## 10. 구현 PR 분할
 
@@ -217,5 +217,5 @@ likey-android README 「번역 키와 `l10n:` 속성」 절에서 바꿀 내용
 | 같은 키 속성 비교 | `null` 은 비교에서 제외 (§5) | 지금처럼 `null` 과 값도 다름으로 판정 |
 | 필수 검사를 실행하는 명령 | `download` 포함, syncer 를 실행하는 모든 명령에서 오류 (§6) | `download` 는 경고만 |
 | 변환 명령 형태 | plugin-android bin (§7) | `l10n` 하위 명령 |
-| 본문이 번역 저장소의 ko 와 다른 리소스 | 본문을 `l10n:defaultValue` 로 이동 (§7) | 캐시의 ko 번역을 `l10n:defaultValue` 에 기록 |
+| 본문이 번역 저장소의 ko 와 다른 리소스 | 본문을 `l10n:defaultValue` 로 이동 (§7) | 캐시의 ko 번역을 `l10n:defaultValue` 값으로 사용 |
 | `values-en/` | 유지 (§4) | 1-2 에서 함께 제거 |

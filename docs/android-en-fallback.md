@@ -81,7 +81,7 @@ rc 와 파일 상태가 달라도 en 을 ko 로 등록하는 결과로 이어지
   - `<string>`: en 번역 → `l10n:defaultValue` → 기존 본문 유지 (둘 다 없으면 경고 로그를 기록한다)
   - `<plurals>`: en 번역의 form 전체를 `<item>` 으로 출력 → 없으면 `l10n:defaultValue` 를 `quantity="other"` item 하나로 출력 → 둘 다 없으면 기존 본문 유지. Android 는 해당 quantity 의 item 이 없으면 `other` 를 쓰므로, en 번역은 `other` form 이 있을 때만 사용한다
   - `translatable="false"`: 수정하지 않는다
-  - 기존 본문의 추출값이 출력할 값과 같으면 본문을 수정하지 않는다. 추출은 Android 표기의 일부(문장 중간의 공백 보존 따옴표, 줄바꿈 축약)를 문자 그대로의 값으로 바꾸므로, 다시 인코딩하면 화면 표시가 달라질 수 있다. 그래서 en 번역이 없는 리소스는 변환 뒤에도 본문이 바뀌지 않는다
+  - `<string>` 을 `l10n:defaultValue` 로 출력할 때 기존 본문의 추출값이 그 값과 같으면 본문을 수정하지 않는다. 추출은 Android 표기의 일부(문장 중간의 공백 보존 따옴표, 줄바꿈 축약)를 문자 그대로의 값으로 바꾸므로, 다시 인코딩하면 화면 표시가 달라질 수 있다. 그래서 en 번역이 없는 리소스는 변환 뒤에도 본문이 바뀌지 않는다
 - 출력 방식: 추출기와 같은 htmlparser2(`withStartIndices`·`withEndIndices`)로 각 리소스 본문의 문자열 범위를 구하고, 본문 문자열만 치환한다. 속성·리소스 순서·주석·들여쓰기·XML 선언은 원문 그대로 유지된다. 결과가 원문과 같으면 파일을 저장하지 않는다
   - `<plurals>` 는 내부 item 을 다시 생성한다. 첫 item 앞의 공백을 들여쓰기 표본으로 쓴다
   - 빈 요소 `<string name="x"/>` 는 `<string name="x">값</string>` 으로 바꾼다

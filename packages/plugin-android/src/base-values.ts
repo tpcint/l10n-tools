@@ -74,19 +74,24 @@ export function generateBaseValuesXml(
 }
 
 /**
- * 기존 본문의 추출값이 출력할 값과 같으면 본문을 수정하지 않는다.
+ * `l10n:defaultValue` 를 출력할 때는 기존 본문의 추출값이 그 값과 같으면 본문을 수정하지 않는다.
  * 추출은 Android 표기의 일부(문장 중간의 공백 보존 따옴표, 줄바꿈 축약)를 문자 그대로의 값으로 바꾸므로, 다시 인코딩하면 화면 표시가 달라질 수 있다.
+ * 번역은 `values-xx` 와 같이 항상 인코딩해 출력한다.
  */
 function buildStringEdit(src: string, elem: Element, messages: TransEntry['messages'] | undefined, location: string): TextEdit | null {
-  const value = messages?.other || readDefaultValue(elem, location)
-  if (!value) {
+  const translation = messages?.other
+  if (translation) {
+    return replaceElementContent(src, elem, encodeBody(src, elem, translation))
+  }
+  const defaultValue = readDefaultValue(elem, location)
+  if (!defaultValue) {
     log.warn('compile', `no base-values-locale translation nor ${L10N_ATTR_PREFIX}defaultValue for ${location}; keeping the body`)
     return null
   }
-  if (readBody(src, elem) === value) {
+  if (readBody(src, elem) === defaultValue) {
     return null
   }
-  return replaceElementContent(src, elem, encodeBody(src, elem, value))
+  return replaceElementContent(src, elem, encodeBody(src, elem, defaultValue))
 }
 
 /**

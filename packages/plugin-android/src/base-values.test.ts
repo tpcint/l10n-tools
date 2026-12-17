@@ -51,12 +51,17 @@ describe('generateBaseValuesXml', () => {
 `)
   })
 
-  it('keeps the body when its extracted value equals the value to write', () => {
+  it('keeps the body when its extracted value equals l10n:defaultValue', () => {
     const src = `<resources ${NS}>
     <string name="quoted" l10n:defaultValue="&quot;공백&quot; 보존">"공백" 보존</string>
-    <string name="escaped">Don\\'t</string>
 </resources>`
-    assert.equal(generateBaseValuesXml(src, [trans('escaped', { other: 'Don\'t' })], 'strings.xml'), src)
+    assert.equal(generateBaseValuesXml(src, [], 'strings.xml'), src)
+  })
+
+  it('encodes the translation even when the extracted body equals it', () => {
+    const src = '<resources>\n    <string name="quoted">Hello "world"</string>\n</resources>'
+    assert.equal(generateBaseValuesXml(src, [trans('quoted', { other: 'Hello "world"' })], 'strings.xml'),
+      '<resources>\n    <string name="quoted">Hello \\"world\\"</string>\n</resources>')
   })
 
   it('keeps the body and warns when there is neither a translation nor l10n:defaultValue', () => {

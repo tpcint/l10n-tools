@@ -155,6 +155,13 @@
             "type": "string"
           }
         },
+        "base-values-locale": {
+          "description": "(android, id key mode) Locale whose translations are compiled into the body of values/strings.xml. When set, the base text of a resource is read only from l10n:defaultValue, and creating an id key without l10n:defaultValue is an error.",
+          "examples": [
+            "en"
+          ],
+          "type": "string"
+        },
         "outputs": {
           "type": "array",
           "items": {

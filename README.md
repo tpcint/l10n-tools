@@ -289,6 +289,50 @@ git reset
 
 `-n sync` is used because it downloads and compiles with the tag's key mode without uploading; `download` does not compile.
 
+### Android base values (`base-values-locale`)
+
+With `base-values-locale`, the body of `values/strings.xml` of an Android domain becomes a compiled output, so the
+default resources fall back to that locale ([#484](https://github.com/tpcint/l10n-tools/issues/484)). It requires id keys.
+
+```json
+"android": {
+  "type": "android",
+  "base-values-locale": "en",
+  ...
+}
+```
+
+- The base text of a resource (registered as the source text of a new id key) is read only from `l10n:defaultValue`.
+  Write it with the same Android escapes as the body (`\n`, `\'`). In a `format="html"` resource write the markup with
+  XML entities: `l10n:defaultValue="&lt;b&gt;Bold&lt;/b&gt;"`.
+- The compiler writes the body of each translatable `<string>` and `<plurals>` of `values/strings.xml`: the
+  `base-values-locale` translation, otherwise `l10n:defaultValue`, otherwise the body is kept. A plural translation is
+  used only if it has `other`. Only the body is replaced; attributes, comments and order are kept. `sync --source` and
+  `_compile --source` update only the resources of the source's keys.
+- `sync`, `upload` and `download` fail when a new id key has no `l10n:defaultValue`, unless the key already exists under
+  another tag.
+- Resources that use the same `l10n:key` must have the same `l10n:defaultValue` when both have one.
+- Markup (`<b>`, `<xliff:g>`) in a non-html resource is an error. Use `format="html"`.
+
+The rc file is rejected unless the domain is an android domain, the locale is in `locales`, the android output has no
+`default-locale`, and the android output has the same `modules` (or `res-dir`) as the domain. Commands that do not connect
+to l10n-storage fail if the recorded key mode is not `id`; run `l10n download` first.
+
+#### Move the body to `l10n:defaultValue`
+
+Before setting `base-values-locale`, run `l10n-android-move-default-values` (in `l10n-tools-plugin-android`) where you run
+`l10n`. It adds the current body of each translatable resource as its `l10n:defaultValue` and does not change the body.
+
+```bash
+npx l10n-android-move-default-values --dry-run
+npx l10n-android-move-default-values [-r rcfile] [-d domains]
+```
+
+A file is saved only if extracting it before (the body as the base text) and after (`l10n:defaultValue` only) gives the
+same keys and base texts. Resources that already have `l10n:defaultValue` are skipped, so running it again changes
+nothing. The command refuses a domain that already has `base-values-locale`. Then add `base-values-locale` to the rc file
+and run `l10n download` and `l10n update`.
+
 ## Internal commands
 
 These commands are prefixed with `_` and are intended for scripting / automation, not day-to-day use. Their flags and output are kept stable but their purpose is to be composed by other tooling.

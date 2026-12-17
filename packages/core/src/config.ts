@@ -164,6 +164,12 @@ const DomainConfSchema = z.strictObject({
       + 'as sanitizing HTML wrappers.',
     examples: [['v-dompurify-html'], ['v-dompurify-html', 'v-safe-html']],
   }),
+  'base-values-locale': z.string().optional().meta({
+    description: '(android, id key mode) Locale whose translations are compiled into the body of values/strings.xml. '
+      + 'When set, the base text of a resource is read only from l10n:defaultValue, '
+      + 'and creating an id key without l10n:defaultValue is an error.',
+    examples: ['en'],
+  }),
   'outputs': z.array(CompilerConfSchema)
     .meta({ description: 'List of output formats' }),
 }).meta({ id: 'DomainConf' })
@@ -229,7 +235,66 @@ export function parseL10nConf(rc: unknown): L10nConf {
   if (!result.success) {
     throw new Error(`rc file is not valid\n${z.prettifyError(result.error)}`)
   }
+  for (const [domainName, dc] of Object.entries(result.data.domains)) {
+    validateBaseValuesLocale(domainName, dc)
+  }
   return result.data
+}
+
+/**
+ * `base-values-locale` 은 android 출력이 main `values/strings.xml` 의 본문을 그 locale 로 출력한다는 설정이므로,
+ * 출력이 수정하는 모듈과 추출기가 읽는 모듈이 같아야 한다. 출력이 적으면 일부 모듈의 본문이 갱신되지 않고,
+ * 많으면 추출하지 않은 모듈의 본문까지 수정된다.
+ */
+function validateBaseValuesLocale(domainName: string, dc: DomainConf): void {
+  const locale = dc['base-values-locale']
+  if (locale == null) {
+    return
+  }
+  const prefix = `domain ${domainName}: base-values-locale`
+  if (dc.type !== 'android') {
+    throw new Error(`${prefix} is supported only for android domains`)
+  }
+  if (!dc.locales.includes(locale)) {
+    throw new Error(`${prefix} ${JSON.stringify(locale)} is not in locales`)
+  }
+  const outputs = dc.outputs.filter(output => output.type === 'android')
+  if (outputs.length === 0) {
+    throw new Error(`${prefix} requires an android output`)
+  }
+  const domainTargets = getAndroidTargets(dc.modules, dc['res-dir'])
+  for (const output of outputs) {
+    if (output['default-locale'] != null) {
+      throw new Error(`${prefix} cannot be used with default-locale of the android output (both write values/strings.xml)`)
+    }
+    if (!isSameAndroidTargets(domainTargets, getAndroidTargets(output.modules, output['res-dir']))) {
+      throw new Error(`${prefix} requires the android output to have the same modules (or res-dir) as the domain`)
+    }
+  }
+}
+
+type AndroidTargets = { modules: string[] } | { resDir: string | undefined }
+
+function getAndroidTargets(modules: string[] | undefined, resDir: string | undefined): AndroidTargets {
+  if (modules != null && modules.length > 0) {
+    return { modules: [...new Set(modules.map(normalizeDir))].sort() }
+  }
+  return { resDir: resDir != null ? normalizeDir(resDir) : undefined }
+}
+
+function normalizeDir(dir: string): string {
+  const normalized = path.normalize(dir)
+  return normalized.length > 1 ? normalized.replace(/\/+$/, '') : normalized
+}
+
+function isSameAndroidTargets(a: AndroidTargets, b: AndroidTargets): boolean {
+  if ('modules' in a && 'modules' in b) {
+    return a.modules.length === b.modules.length && a.modules.every((module, i) => module === b.modules[i])
+  }
+  if ('resDir' in a && 'resDir' in b) {
+    return a.resDir === b.resDir
+  }
+  return false
 }
 
 const DEFAULT_CACHE_DIR = '.l10n-tools'
@@ -384,6 +449,11 @@ export class DomainConfig {
 
   getDefaultModule(): string | undefined {
     return this.dc['default-module']
+  }
+
+  /** android 의 main `values/strings.xml` 본문으로 출력할 locale. 설정하지 않았으면 undefined */
+  getBaseValuesLocale(): string | undefined {
+    return this.dc['base-values-locale']
   }
 
   getLokalisePlatform(): LokalisePlatform {

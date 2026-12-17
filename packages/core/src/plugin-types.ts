@@ -49,6 +49,8 @@ export interface CompileOptions {
   mergeKeys?: Set<string>,
   /** 생략하면 `source` 로 동작한다 */
   keyMode?: KeyMode,
+  /** 도메인의 `base-values-locale`. {@link compileAll} 이 도메인 설정에서 읽어 전달한다 */
+  baseValuesLocale?: string,
 }
 
 /**

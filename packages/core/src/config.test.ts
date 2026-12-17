@@ -1,7 +1,13 @@
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import path from 'node:path'
-import { CompilerConfig, type L10nConf, L10nStorageConfig, overrideL10nStorageProjectId } from './config.js'
+import {
+  CompilerConfig,
+  type L10nConf,
+  L10nStorageConfig,
+  overrideL10nStorageProjectId,
+  parseL10nConf,
+} from './config.js'
 
 describe('L10nStorageConfig', () => {
   const savedSpaceUrl = process.env.TPC_SPACE_URL
@@ -119,5 +125,49 @@ describe('overrideL10nStorageProjectId', () => {
 
   it('throws when the rc file has no l10n-storage', () => {
     assert.throws(() => overrideL10nStorageProjectId({ domains: {} }, 'rehearsal'), /requires l10n-storage/)
+  })
+})
+
+describe('base-values-locale', () => {
+  function androidDomain(overrides: Record<string, unknown> = {}, outputOverrides: Record<string, unknown> = {}) {
+    return {
+      'type': 'android',
+      'tag': 'android',
+      'locales': ['ko', 'en', 'ja'],
+      'modules': ['app', 'feature/wall'],
+      'base-values-locale': 'en',
+      'outputs': [{ type: 'android', modules: ['./feature/wall', 'app'], ...outputOverrides }],
+      ...overrides,
+    }
+  }
+
+  it('accepts an android domain whose output has the same modules', () => {
+    const rc = parseL10nConf({ domains: { android: androidDomain() } })
+    assert.equal(rc.domains.android['base-values-locale'], 'en')
+  })
+
+  it('accepts res-dir domains with the same res-dir', () => {
+    parseL10nConf({ domains: { android: androidDomain({ 'modules': undefined, 'res-dir': 'app/src/main/res' }, { 'modules': undefined, 'res-dir': 'app/src/main/res/' }) } })
+  })
+
+  it('throws for a non-android domain', () => {
+    assert.throws(() => parseL10nConf({ domains: { web: androidDomain({ type: 'typescript' }) } }), /domain web: base-values-locale is supported only for android domains/)
+  })
+
+  it('throws when the locale is not in locales', () => {
+    assert.throws(() => parseL10nConf({ domains: { android: androidDomain({ 'base-values-locale': 'de' }) } }), /base-values-locale "de" is not in locales/)
+  })
+
+  it('throws when used with default-locale', () => {
+    assert.throws(() => parseL10nConf({ domains: { android: androidDomain({}, { 'default-locale': 'ko' }) } }), /cannot be used with default-locale/)
+  })
+
+  it('throws when the output modules differ from the domain modules', () => {
+    assert.throws(() => parseL10nConf({ domains: { android: androidDomain({}, { modules: ['app'] }) } }), /same modules \(or res-dir\)/)
+    assert.throws(() => parseL10nConf({ domains: { android: androidDomain({}, { 'modules': undefined, 'res-dir': 'app/src/main/res' }) } }), /same modules \(or res-dir\)/)
+  })
+
+  it('throws when there is no android output', () => {
+    assert.throws(() => parseL10nConf({ domains: { android: androidDomain({ outputs: [] }) } }), /requires an android output/)
   })
 })

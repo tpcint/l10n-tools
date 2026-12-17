@@ -65,7 +65,7 @@ export {
 
 export { EntryCollection } from './entry-collection.js'
 export { KeyEntryBuilder } from './key-entry-builder.js'
-export { KeyExtractor, getLineTo } from './key-extractor.js'
+export { KeyExtractor, type KeyExtractorOptions, getLineTo } from './key-extractor.js'
 
 // Utilities
 export {

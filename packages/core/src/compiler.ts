@@ -31,6 +31,6 @@ export async function compileAll(
       throw new Error(`No compiler found for type: ${type}${installHint}`)
     }
 
-    await compiler(domainName, config, transDir, options)
+    await compiler(domainName, config, transDir, { ...options, baseValuesLocale: domainConfig.getBaseValuesLocale() })
   }
 }

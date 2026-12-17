@@ -17,6 +17,7 @@ import {
   containsAndroidXmlSpecialChars,
   createCDataNode,
   createTextNode,
+  encodeAndroidHtmlBody,
   encodeAndroidStrings,
   findFirstTagNode,
   getAndroidXmlBuilder,
@@ -31,6 +32,7 @@ import {
   type XMLTextNode,
 } from './android-xml-utils.js'
 import { getModuleName, isDefaultModule, L10N_ATTR_PREFIX } from './extractor.js'
+import { assertBaseValuesKeyMode, generateBaseValuesXml } from './base-values.js'
 
 export async function compileToAndroidXml(
   domainName: string,
@@ -42,21 +44,48 @@ export async function compileToAndroidXml(
   if (mergeKeys != null && mergeKeys.size === 0) {
     return
   }
-  const isMerge = mergeKeys != null
   const keyMode = options?.keyMode ?? 'source'
+  const baseValuesLocale = options?.baseValuesLocale
+  if (baseValuesLocale != null) {
+    assertBaseValuesKeyMode(keyMode)
+  }
+  const target: CompileTarget = { transDir, mergeKeys, keyMode, baseValuesLocale }
 
   const modules = config.getModules()
 
   if (modules.length > 0) {
     // Multi-module mode
-    await compileMultiModule(modules, config, transDir, isMerge, keyMode)
+    await compileMultiModule(modules, config, target)
   } else {
     // Single res-dir mode (backward compatibility)
-    await compileSingleResDir(config, transDir, isMerge, keyMode)
+    await compileSingleResDir(config, target)
   }
 }
 
-async function compileSingleResDir(config: CompilerConfig, transDir: string, isMerge: boolean, keyMode: KeyMode) {
+interface CompileTarget {
+  transDir: string,
+  /** 병합 모드에서 수정할 키. 없으면 전체 모드다 */
+  mergeKeys: Set<string> | undefined,
+  keyMode: KeyMode,
+  baseValuesLocale: string | undefined,
+}
+
+/**
+ * main `values/strings.xml` 의 본문을 `base-values-locale` 번역으로 출력한다. 번역 파일이 없으면 `l10n:defaultValue` 로 출력한다.
+ */
+async function compileBaseValues(resDir: string, srcXml: string, transPaths: string[], target: CompileTarget) {
+  const baseTransPath = transPaths.find(transPath => extractLocaleFromTransPath(transPath) === target.baseValuesLocale)
+  const transEntries = baseTransPath != null ? await readTransEntries(baseTransPath) : []
+  const filename = path.join(resDir, 'values', 'strings.xml')
+  const newSrcXml = generateBaseValuesXml(srcXml, transEntries, filename, target.mergeKeys)
+  if (newSrcXml !== srcXml) {
+    await writeXml(newSrcXml, resDir, null)
+  }
+}
+
+async function compileSingleResDir(config: CompilerConfig, target: CompileTarget) {
+  const { transDir, keyMode } = target
+  const isMerge = target.mergeKeys != null
   const resDir = config.getResDir()
   const defaultLocale = config.getDefaultLocale()
   log.info('compile', `generating res files '${resDir}/values-{locale}/strings.xml'`)
@@ -85,15 +114,14 @@ async function compileSingleResDir(config: CompilerConfig, transDir: string, isM
       await writeXml(newDstXml, resDir, locale)
     }
   }
+  if (target.baseValuesLocale != null) {
+    await compileBaseValues(resDir, srcXml, transPaths, target)
+  }
 }
 
-async function compileMultiModule(
-  modules: string[],
-  config: CompilerConfig,
-  transDir: string,
-  isMerge: boolean,
-  keyMode: KeyMode,
-) {
+async function compileMultiModule(modules: string[], config: CompilerConfig, target: CompileTarget) {
+  const { transDir, keyMode } = target
+  const isMerge = target.mergeKeys != null
   const defaultLocale = config.getDefaultLocale()
   const defaultModule = config.getDefaultModule()
   log.info('compile', `generating res files for ${modules.length} modules`)
@@ -144,6 +172,9 @@ async function compileMultiModule(
         const newDstXml = await generateAndroidXml(locale, moduleTransEntries, srcXml, dstXml, { merge: isMerge, keyMode })
         await writeXml(newDstXml, resDir, locale)
       }
+    }
+    if (target.baseValuesLocale != null) {
+      await compileBaseValues(resDir, srcXml, transPaths, target)
     }
   }
 }
@@ -501,9 +532,8 @@ function removeFromResourcesByName(resources: XMLNode[], name: string): void {
 
 function createValueNode(node: XMLTagNode, children: XMLNode[], value: string) {
   const format = getAttrValue(node, 'format')
-  // html format 은 번역 텍스트 그대로 사용
   if (format === 'html') {
-    return createTextNode(encodeAndroidStrings(value, true))
+    return createTextNode(encodeAndroidHtmlBody(value))
   } else {
     // CDATA 노드인 경우 CDATA를 그대로 살려서 스트링만 교체
     if (children.some(node => isCDataNode(node))) {

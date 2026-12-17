@@ -211,14 +211,14 @@ describe('android extractor test', () => {
       assert.equal(extractor.keys.find(null, 'from_attr')!.idKey!.defaultValue, '<b>AT&amp;T</b>')
     })
 
-    it('does not read body as default value when bodyAsDefaultValue is false', () => {
+    it('does not read body as default value when the body is compiled', () => {
       const srcXml = `<?xml version="1.0" encoding="utf-8"?>
 <resources ${L10N_NS}>
     <string name="publish_button" l10n:defaultValue="공개">Publish</string>
     <string name="registered">Registered</string>
 </resources>`
       const extractor = new KeyExtractor()
-      extractAndroidStringsXml(extractor, 'test-file', srcXml, 1, undefined, undefined, { keyMode: 'id', bodyAsDefaultValue: false })
+      extractAndroidStringsXml(extractor, 'test-file', srcXml, 1, undefined, undefined, { keyMode: 'id', bodyIsCompiled: true })
       assert.deepEqual(extractor.keys.find(null, 'publish_button')!.idKey, { defaultValue: '공개', draft: false })
       assert.deepEqual(extractor.keys.find(null, 'registered')!.idKey, { defaultValue: null, draft: false })
     })
@@ -230,9 +230,35 @@ describe('android extractor test', () => {
     <string name="registered">C:\\users</string>
 </resources>`
       const extractor = new KeyExtractor()
-      extractAndroidStringsXml(extractor, 'test-file', srcXml, 1, undefined, undefined, { keyMode: 'id', bodyAsDefaultValue: false })
+      extractAndroidStringsXml(extractor, 'test-file', srcXml, 1, undefined, undefined, { keyMode: 'id', bodyIsCompiled: true })
       assert.deepEqual(extractor.keys.find(null, 'with_default')!.idKey, { defaultValue: '경로', draft: false })
       assert.deepEqual(extractor.keys.find(null, 'registered')!.idKey, { defaultValue: null, draft: false })
+    })
+
+    it('reads l10n:defaultValue of a non-html resource with android escapes', () => {
+      const srcXml = `<?xml version="1.0" encoding="utf-8"?>
+<resources ${L10N_NS}>
+    <string name="multi_line" l10n:defaultValue="첫 줄\\n둘째 줄">First\\nSecond</string>
+    <string name="quote" l10n:defaultValue="Don\\'t">Don\\'t</string>
+    <string name="html" format="html" l10n:defaultValue="&lt;b&gt;굵게&lt;/b&gt;\\n다음">Bold</string>
+</resources>`
+      const extractor = new KeyExtractor()
+      extractAndroidStringsXml(extractor, 'test-file', srcXml, 1, undefined, undefined, { keyMode: 'id', bodyIsCompiled: true })
+      assert.equal(extractor.keys.find(null, 'multi_line')!.idKey!.defaultValue, '첫 줄\n둘째 줄')
+      assert.equal(extractor.keys.find(null, 'quote')!.idKey!.defaultValue, 'Don\'t')
+      assert.equal(extractor.keys.find(null, 'html')!.idKey!.defaultValue, '<b>굵게</b>\\n다음')
+    })
+
+    it('throws for markup in a non-html resource when the body is compiled', () => {
+      const srcXml = `<?xml version="1.0" encoding="utf-8"?>
+<resources ${L10N_NS}>
+    <string name="styled" l10n:defaultValue="굵게"><b>Bold</b></string>
+</resources>`
+      assert.throws(
+        () => extractAndroidStringsXml(new KeyExtractor(), 'test-file', srcXml, 1, undefined, undefined, { keyMode: 'id', bodyIsCompiled: true }),
+        /<b> in resource "styled" at test-file:3 is not supported/,
+      )
+      assert.doesNotThrow(() => extractAndroidStringsXml(new KeyExtractor(), 'test-file', srcXml, 1, undefined, undefined, { keyMode: 'id' }))
     })
 
     it('throws when the resource name does not match the key pattern', () => {

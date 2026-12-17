@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  decodeAndroidStrings,
   decodeDefaultValueAttr,
   encodeAndroidHtmlBody,
   encodeAndroidTextBody,
@@ -70,5 +71,14 @@ describe('l10n:defaultValue attribute', () => {
 describe('encodeAndroidTextBody', () => {
   it('applies android escapes and XML entities', () => {
     assert.equal(encodeAndroidTextBody('Don\'t <stop> & "go"\n@home'), 'Don\\\'t &lt;stop&gt; &amp; \\"go\\"\\n\\@home')
+  })
+})
+
+describe('decodeAndroidStrings', () => {
+  it('reads four hex digits only after \\u', () => {
+    assert.equal(decodeAndroidStrings('기간\\n2024년 12월'), '기간\n2024년 12월')
+    assert.equal(decodeAndroidStrings(String.raw`It\'BEEF \"CAFE\" \@1234`), 'It\'BEEF "CAFE" @1234')
+    assert.equal(decodeAndroidStrings('\\u00A9 2024'), '\u00a9 2024')
+    assert.throws(() => decodeAndroidStrings('\\uZZ'), /invalid android unicode escape code/)
   })
 })

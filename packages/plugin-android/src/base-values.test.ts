@@ -237,6 +237,23 @@ describe('en fallback flow', () => {
     assert.equal(moveDefaultValues(app, srcPath('app')).output, app)
   })
 
+  it('compiles only the resources of mergeKeys into the main values in merge mode', async () => {
+    const config = domainConfig('en')
+    const transDir = await writeTrans(keysAfterConversion)
+    const appBefore = await fsp.readFile(srcPath('app'), 'utf-8')
+    const featureBefore = await fsp.readFile(srcPath('feature'), 'utf-8')
+    await compileToAndroidXml('android', config.getCompilerConfigs()[0], transDir, {
+      keyMode: 'id',
+      baseValuesLocale: 'en',
+      mergeKeys: new Set(['publish_button']),
+    })
+
+    const app = await fsp.readFile(srcPath('app'), 'utf-8')
+    assert.equal(app, appBefore.replace('l10n:defaultValue="공개">공개</string>', 'l10n:defaultValue="공개">Publish</string>'))
+    assert.notEqual(app, appBefore)
+    assert.equal(await fsp.readFile(srcPath('feature'), 'utf-8'), featureBefore)
+  })
+
   it('compiles the translation into the main values and keeps the default value', async () => {
     const config = domainConfig('en')
     const transDir = await writeTrans(keysAfterConversion)

@@ -135,22 +135,15 @@ export function decodeAndroidStrings(value: string): string {
   if (value.startsWith('"') && value.endsWith('"')) {
     value = value.substring(1, value.length - 1)
   }
-  return value.replace(/\\(["'@nu])([0-9A-F]{4})?/g, (m: string, p1: string, p2: string | undefined) => {
-    switch (p1) {
-      case '"':
-      case '\'':
-      case '@':
-        return p1
-      case 'n':
-        return '\n'
-      case 'u':
-        if (!p2 || p2.length != 4) {
-          throw new Error(`invalid android unicode escape code: ${p1}${p2} of '${value}'`)
-        }
-        return String.fromCharCode(parseInt(p2, 16))
-      default:
-        throw new Error(`unknown android escape code: ${p1} of '${value}'`)
+  // 16진수 4자리는 `\u` 뒤에서만 읽는다. `\n2024` 의 `2024` 는 문구다
+  return value.replace(/\\(?:(["'@n])|u([0-9A-F]{4})?)/g, (m: string, p1: string | undefined, p2: string | undefined) => {
+    if (p1 != null) {
+      return p1 === 'n' ? '\n' : p1
     }
+    if (p2 == null) {
+      throw new Error(`invalid android unicode escape code: u of '${value}'`)
+    }
+    return String.fromCharCode(parseInt(p2, 16))
   })
 }
 

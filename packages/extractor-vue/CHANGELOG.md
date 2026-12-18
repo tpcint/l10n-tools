@@ -1,5 +1,21 @@
 # Changelog
 
+## [7.2.15](https://github.com/tpcint/l10n-tools/compare/l10n-tools-extractor-vue-v7.2.14...l10n-tools-extractor-vue-v7.2.15) (2026-12-18)
+
+
+### Miscellaneous Chores
+
+* **deps:** bump domutils from 4.0.2 to 4.1.2 in the htmlparser2 group ([#505](https://github.com/tpcint/l10n-tools/issues/505)) ([20be266](https://github.com/tpcint/l10n-tools/commit/20be2669ad4540f6a59bf01b20c5d03ca8a8e90f))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * l10n-tools-extractor-javascript bumped from ^7.1.23 to ^7.1.24
+  * peerDependencies
+    * l10n-tools-core bumped from ^8.7.1 to ^8.8.0
+
 ## [7.2.14](https://github.com/tpcint/l10n-tools/compare/l10n-tools-extractor-vue-v7.2.13...l10n-tools-extractor-vue-v7.2.14) (2026-11-20)
 
 

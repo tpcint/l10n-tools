@@ -1,5 +1,14 @@
 # Changelog
 
+## [7.12.2](https://github.com/tpcint/l10n-tools/compare/l10n-tools-v7.12.1...l10n-tools-v7.12.2) (2026-12-18)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * l10n-tools-core bumped from ^8.7.1 to ^8.8.0
+
 ## [7.12.1](https://github.com/tpcint/l10n-tools/compare/l10n-tools-v7.12.0...l10n-tools-v7.12.1) (2026-11-20)
 
 

@@ -1,5 +1,19 @@
 # Changelog
 
+## [7.2.12](https://github.com/tpcint/l10n-tools/compare/l10n-tools-compiler-gettext-v7.2.11...l10n-tools-compiler-gettext-v7.2.12) (2026-12-18)
+
+
+### Miscellaneous Chores
+
+* **deps:** bump gettext-parser from 10.0.0 to 10.0.4 ([#508](https://github.com/tpcint/l10n-tools/issues/508)) ([35fd200](https://github.com/tpcint/l10n-tools/commit/35fd20088bb648eaae92cdff6448c092886f1587))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * peerDependencies
+    * l10n-tools-core bumped from ^8.7.1 to ^8.8.0
+
 ## [7.2.11](https://github.com/tpcint/l10n-tools/compare/l10n-tools-compiler-gettext-v7.2.10...l10n-tools-compiler-gettext-v7.2.11) (2026-11-20)
 
 

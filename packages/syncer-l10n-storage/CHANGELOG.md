@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.8.0](https://github.com/tpcint/l10n-tools/compare/l10n-tools-syncer-l10n-storage-v1.7.1...l10n-tools-syncer-l10n-storage-v1.8.0) (2026-12-18)
+
+
+### Features
+
+* android base-values-locale 로 main values 본문을 en 으로 출력 ([#506](https://github.com/tpcint/l10n-tools/issues/506)) ([892c77e](https://github.com/tpcint/l10n-tools/commit/892c77ed69b67b88b553a04f5c683056636e72f0))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * peerDependencies
+    * l10n-tools-core bumped from ^8.7.1 to ^8.8.0
+
 ## [1.7.1](https://github.com/tpcint/l10n-tools/compare/l10n-tools-syncer-l10n-storage-v1.7.0...l10n-tools-syncer-l10n-storage-v1.7.1) (2026-11-20)
 
 

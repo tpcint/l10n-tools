@@ -1,5 +1,14 @@
 # Changelog
 
+## [7.2.11](https://github.com/tpcint/l10n-tools/compare/l10n-tools-compiler-json-v7.2.10...l10n-tools-compiler-json-v7.2.11) (2026-12-18)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * peerDependencies
+    * l10n-tools-core bumped from ^8.7.1 to ^8.8.0
+
 ## [7.2.10](https://github.com/tpcint/l10n-tools/compare/l10n-tools-compiler-json-v7.2.9...l10n-tools-compiler-json-v7.2.10) (2026-11-20)
 
 

@@ -1,5 +1,19 @@
 # Changelog
 
+## [7.4.25](https://github.com/tpcint/l10n-tools/compare/l10n-tools-syncer-lokalise-v7.4.24...l10n-tools-syncer-lokalise-v7.4.25) (2026-12-18)
+
+
+### Miscellaneous Chores
+
+* **deps:** bump @lokalise/node-api from 17.0.1 to 17.0.2 ([#511](https://github.com/tpcint/l10n-tools/issues/511)) ([3c32f1e](https://github.com/tpcint/l10n-tools/commit/3c32f1e8060cf9310bc174bf62bb219ca48c9c22))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * peerDependencies
+    * l10n-tools-core bumped from ^8.7.1 to ^8.8.0
+
 ## [7.4.24](https://github.com/tpcint/l10n-tools/compare/l10n-tools-syncer-lokalise-v7.4.23...l10n-tools-syncer-lokalise-v7.4.24) (2026-11-20)
 
 

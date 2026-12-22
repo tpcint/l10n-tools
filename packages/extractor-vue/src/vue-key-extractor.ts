@@ -235,8 +235,8 @@ export class VueKeyExtractor extends JsKeyExtractor {
 
   private extractJsIdentifier(filename: string, src: string, startLine: number,
     options?: { isPlural?: boolean, comment?: string | null, context?: string | null }) {
+    const ast = parseSource(filename, `(${src})`, ts.ScriptKind.JS)
     try {
-      const ast = parseSource(filename, `(${src})`, ts.ScriptKind.JS)
       this.extractJsIdentifierNode(filename, src, ast, startLine, options)
     } catch (err) {
       log.warn('extractJsIdentifier', formatParseError(err, filename, src))
@@ -265,8 +265,8 @@ export class VueKeyExtractor extends JsKeyExtractor {
   }
 
   private extractJsObjectPaths(filename: string, src: string, paths: string[], startLine: number = 1) {
+    const ast = parseSource(filename, `(${src})`, ts.ScriptKind.JS)
     try {
-      const ast = parseSource(filename, `(${src})`, ts.ScriptKind.JS)
       this.extractJsObjectNode(filename, src, ast, paths, startLine)
     } catch (err) {
       log.warn('extractJsObjectPaths', formatParseError(err, filename, src))

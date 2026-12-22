@@ -50,6 +50,15 @@ describe('JsKeyExtractor', () => {
     })
   })
 
+  describe('source with BOM', () => {
+    it('extract with reference', () => {
+      const extractor = new JsKeyExtractor({ keywords: ['t'] })
+      extractor.extractJsModule('test-file', '\uFEFFt("first")\nt("second")')
+      expectKeyEntry(extractor, null, 'first', false, 'test-file', '1')
+      expectKeyEntry(extractor, null, 'second', false, 'test-file', '2')
+    })
+  })
+
   describe('jsx file', () => {
     it('extract with reference', () => {
       const module = `

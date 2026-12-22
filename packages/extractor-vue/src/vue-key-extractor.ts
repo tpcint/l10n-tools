@@ -2,9 +2,9 @@ import { parseDocument } from 'htmlparser2'
 import { isTag } from 'domhandler'
 import { findAll } from 'domutils'
 import { getElementContent, getElementContentIndex } from './element-utils.js'
-import { formatParseError, getLineTo, JsKeyExtractor } from 'l10n-tools-extractor-javascript'
+import { formatParseError, getLineTo, JsKeyExtractor, parseSource } from 'l10n-tools-extractor-javascript'
 import log from 'npmlog'
-import * as ts from 'typescript'
+import * as ts from 'typescript/ast'
 
 export type TemplateMarker = {
   start: string,
@@ -83,7 +83,7 @@ export class VueKeyExtractor extends JsKeyExtractor {
           }
         }
       }
-      ts.forEachChild(node, visit)
+      node.forEachChild(visit)
     }
     visit(ast)
   }
@@ -235,8 +235,8 @@ export class VueKeyExtractor extends JsKeyExtractor {
 
   private extractJsIdentifier(filename: string, src: string, startLine: number,
     options?: { isPlural?: boolean, comment?: string | null, context?: string | null }) {
+    const ast = parseSource(filename, `(${src})`, ts.ScriptKind.JS)
     try {
-      const ast = ts.createSourceFile(filename, `(${src})`, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS)
       this.extractJsIdentifierNode(filename, src, ast, startLine, options)
     } catch (err) {
       log.warn('extractJsIdentifier', formatParseError(err, filename, src))
@@ -259,14 +259,14 @@ export class VueKeyExtractor extends JsKeyExtractor {
           log.warn('extractJsIdentifierNode', `'${src.substring(pos, node.end)}': (${filename}:${getLineTo(src, pos, startLine)})`)
         }
       }
-      ts.forEachChild(node, visit)
+      node.forEachChild(visit)
     }
     visit(ast)
   }
 
   private extractJsObjectPaths(filename: string, src: string, paths: string[], startLine: number = 1) {
+    const ast = parseSource(filename, `(${src})`, ts.ScriptKind.JS)
     try {
-      const ast = ts.createSourceFile(filename, `(${src})`, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS)
       this.extractJsObjectNode(filename, src, ast, paths, startLine)
     } catch (err) {
       log.warn('extractJsObjectPaths', formatParseError(err, filename, src))
@@ -296,7 +296,7 @@ export class VueKeyExtractor extends JsKeyExtractor {
           log.warn('extractJsObjectNode', `'${src.substring(pos, node.end)}': (${filename}:${getLineTo(src, pos, startLine)})`)
         }
       }
-      ts.forEachChild(node, visit)
+      node.forEachChild(visit)
     }
     visit(ast)
   }

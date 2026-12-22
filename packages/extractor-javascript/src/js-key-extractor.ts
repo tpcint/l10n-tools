@@ -1,6 +1,7 @@
 import { getLineTo, KeyExtractor } from 'l10n-tools-core'
 import log from 'npmlog'
-import * as ts from 'typescript'
+import * as ts from 'typescript/ast'
+import { parseSource } from './parse-source.js'
 
 export type JsKeyExtractorOptions = {
   keywords: string[] | Set<string>,
@@ -27,8 +28,8 @@ export class JsKeyExtractor extends KeyExtractor {
   }
 
   extractJsModule(filename: string, src: string, startLine: number = 1) {
+    const ast = parseSource(filename, src, ts.ScriptKind.JS)
     try {
-      const ast = ts.createSourceFile(filename, src, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS)
       this.extractTsNode(filename, src, ast, startLine)
     } catch (err) {
       log.warn('extractJsModule', formatParseError(err, filename, src))
@@ -36,8 +37,8 @@ export class JsKeyExtractor extends KeyExtractor {
   }
 
   extractJsxModule(filename: string, src: string, startLine: number = 1) {
+    const ast = parseSource(filename, src, ts.ScriptKind.JSX)
     try {
-      const ast = ts.createSourceFile(filename, src, ts.ScriptTarget.Latest, true, ts.ScriptKind.JSX)
       this.extractTsNode(filename, src, ast, startLine)
     } catch (err) {
       log.warn('extractJsxModule', formatParseError(err, filename, src))
@@ -45,8 +46,8 @@ export class JsKeyExtractor extends KeyExtractor {
   }
 
   extractTsModule(filename: string, src: string, startLine: number = 1) {
+    const ast = parseSource(filename, src, ts.ScriptKind.TS)
     try {
-      const ast = ts.createSourceFile(filename, src, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
       this.extractTsNode(filename, src, ast, startLine)
     } catch (err) {
       log.warn('extractTsModule', formatParseError(err, filename, src))
@@ -54,8 +55,8 @@ export class JsKeyExtractor extends KeyExtractor {
   }
 
   extractTsxModule(filename: string, src: string, startLine: number = 1) {
+    const ast = parseSource(filename, src, ts.ScriptKind.TSX)
     try {
-      const ast = ts.createSourceFile(filename, src, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
       this.extractTsNode(filename, src, ast, startLine)
     } catch (err) {
       log.warn('extractTsxModule', formatParseError(err, filename, src))
@@ -63,8 +64,8 @@ export class JsKeyExtractor extends KeyExtractor {
   }
 
   extractJsExpression(filename: string, src: string, startLine: number = 1) {
+    const ast = parseSource(filename, `(${src})`, ts.ScriptKind.JS)
     try {
-      const ast = ts.createSourceFile(filename, `(${src})`, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS)
       this.extractTsNode(filename, src, ast, startLine)
     } catch (err) {
       log.warn('extractJsExpression', formatParseError(err, filename, src))
@@ -91,7 +92,7 @@ export class JsKeyExtractor extends KeyExtractor {
           }
         }
       }
-      ts.forEachChild(node, visit)
+      node.forEachChild(visit)
     }
     visit(ast)
   }

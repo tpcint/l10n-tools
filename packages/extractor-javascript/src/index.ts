@@ -3,6 +3,7 @@ import { extractJavaScriptKeys } from './extractor.js'
 
 // Export JsKeyExtractor for use by other extractors (e.g., extractor-vue)
 export { formatParseError, JsKeyExtractor } from './js-key-extractor.js'
+export { parseSource } from './parse-source.js'
 export { getLineTo } from 'l10n-tools-core'
 export type { JsKeyExtractorOptions } from './js-key-extractor.js'
 

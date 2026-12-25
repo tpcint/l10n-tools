@@ -1,5 +1,19 @@
 # Changelog
 
+## [7.2.16](https://github.com/tpcint/l10n-tools/compare/l10n-tools-extractor-vue-v7.2.15...l10n-tools-extractor-vue-v7.2.16) (2026-12-25)
+
+
+### Miscellaneous Chores
+
+* **deps:** typescript 를 6.0 에서 7.1 로 교체하고 extractor 를 새 API 로 이관 ([#512](https://github.com/tpcint/l10n-tools/issues/512)) ([5090b36](https://github.com/tpcint/l10n-tools/commit/5090b3682d3f9e076558dc0f287d3ed385e52bb3))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * l10n-tools-extractor-javascript bumped from ^7.1.24 to ^7.1.25
+
 ## [7.2.15](https://github.com/tpcint/l10n-tools/compare/l10n-tools-extractor-vue-v7.2.14...l10n-tools-extractor-vue-v7.2.15) (2026-12-18)
 
 

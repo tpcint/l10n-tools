@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.8.1](https://github.com/tpcint/l10n-tools/compare/l10n-tools-syncer-l10n-storage-v1.8.0...l10n-tools-syncer-l10n-storage-v1.8.1) (2026-12-25)
+
+
+### Miscellaneous Chores
+
+* **deps:** bump es-toolkit from 1.53.2 to 1.54.0 ([#516](https://github.com/tpcint/l10n-tools/issues/516)) ([4b16319](https://github.com/tpcint/l10n-tools/commit/4b16319c551c9b3630c1d0515d06060464f57830))
+
 ## [1.8.0](https://github.com/tpcint/l10n-tools/compare/l10n-tools-syncer-l10n-storage-v1.7.1...l10n-tools-syncer-l10n-storage-v1.8.0) (2026-12-18)
 
 

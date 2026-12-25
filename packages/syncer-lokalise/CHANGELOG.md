@@ -1,5 +1,12 @@
 # Changelog
 
+## [7.4.26](https://github.com/tpcint/l10n-tools/compare/l10n-tools-syncer-lokalise-v7.4.25...l10n-tools-syncer-lokalise-v7.4.26) (2026-12-25)
+
+
+### Miscellaneous Chores
+
+* **deps:** bump es-toolkit from 1.53.2 to 1.54.0 ([#516](https://github.com/tpcint/l10n-tools/issues/516)) ([4b16319](https://github.com/tpcint/l10n-tools/commit/4b16319c551c9b3630c1d0515d06060464f57830))
+
 ## [7.4.25](https://github.com/tpcint/l10n-tools/compare/l10n-tools-syncer-lokalise-v7.4.24...l10n-tools-syncer-lokalise-v7.4.25) (2026-12-18)
 
 

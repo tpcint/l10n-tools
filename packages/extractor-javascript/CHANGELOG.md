@@ -1,5 +1,12 @@
 # Changelog
 
+## [7.1.25](https://github.com/tpcint/l10n-tools/compare/l10n-tools-extractor-javascript-v7.1.24...l10n-tools-extractor-javascript-v7.1.25) (2026-12-25)
+
+
+### Miscellaneous Chores
+
+* **deps:** typescript 를 6.0 에서 7.1 로 교체하고 extractor 를 새 API 로 이관 ([#512](https://github.com/tpcint/l10n-tools/issues/512)) ([5090b36](https://github.com/tpcint/l10n-tools/commit/5090b3682d3f9e076558dc0f287d3ed385e52bb3))
+
 ## [7.1.24](https://github.com/tpcint/l10n-tools/compare/l10n-tools-extractor-javascript-v7.1.23...l10n-tools-extractor-javascript-v7.1.24) (2026-12-18)
 
 

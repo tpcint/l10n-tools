@@ -1,5 +1,12 @@
 # Changelog
 
+## [7.4.10](https://github.com/tpcint/l10n-tools/compare/l10n-tools-plugin-ios-v7.4.9...l10n-tools-plugin-ios-v7.4.10) (2026-12-29)
+
+
+### Miscellaneous Chores
+
+* **deps:** bump plist from 5.2.0 to 5.2.2 ([#515](https://github.com/tpcint/l10n-tools/issues/515)) ([2b6708d](https://github.com/tpcint/l10n-tools/commit/2b6708d75a3c1f57949eafa3f7836d03871814a0))
+
 ## [7.4.9](https://github.com/tpcint/l10n-tools/compare/l10n-tools-plugin-ios-v7.4.8...l10n-tools-plugin-ios-v7.4.9) (2026-12-18)
 
 

@@ -24,7 +24,7 @@
     "dist"
   ],
   "dependencies": {
-    "@lokalise/node-api": "^17.0.2",
+    "@lokalise/node-api": "^18.0.0",
     "es-toolkit": "^1.54.0",
     "npmlog": "^7.0.1",
     "p-queue": "^10.0.0"
